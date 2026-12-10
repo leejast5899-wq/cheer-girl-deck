@@ -5,7 +5,10 @@ import { byId } from '../script.js';
 import { shell } from './lib/shell.js';
 import { rig } from './lib/kit.js';
 import { paperWorld, paperMat, backdrop, card, scatter } from './lib/paper.js';
-import { makeSilhouette, makeMascot, makeDust, makeSoftSpot, mapleFloorTex, signTex } from './lib/noir.js';
+import {
+  makeSilhouette, makeMascot, makeDust, makeSoftSpot, mapleFloorTex, signTex,
+  makeSightline, makeShutterFlash, makeViewfinderReticle, makePolaroid,
+} from './lib/noir.js';
 
 const S = byId('concept');
 
@@ -92,7 +95,24 @@ export const concept = {
 
     // Looming mascot silhouette representing suffocating commodity-love pressure on beat 2
     const mascot = makeMascot(W, { scale: 1.0, glowRed: true, shadow: true });
-    mascot.group.position.set(2.95, 0, 1.6); mascot.group.rotation.y = -0.58; scene.add(mascot.group);
+    mascot.group.position.set(3.4, 0, 1.85); mascot.group.rotation.y = -0.62; scene.add(mascot.group);
+
+    // Narrative storytelling animations: K 大's 400mm stealth telephoto sightline + shutter flash + captured Polaroids!
+    const sight = makeSightline({ color: '#ff3628', radius: 0.01 });
+    scene.add(sight.group);
+    const lensFlash = makeShutterFlash({ color: '#fff3e0', size: 1.8 });
+    lensFlash.mesh.position.set(0.18, 4.18, -6.45);
+    scene.add(lensFlash.mesh);
+    const reticle = makeViewfinderReticle({ w: 1.45, h: 0.98, color: '#e8c98a', label: 'REC · 400mm' });
+    scene.add(reticle.mesh);
+
+    // Floating Polaroid snapshots captured by K 大's burst shutter drifting across the sightline
+    const snaps = [
+      { p: makePolaroid(ctx, 'kn_cast_coco_0', { w: 0.64, label: '應援偷拍 #01' }), phase: 0.0, yOff: 0.55, rz: -0.14 },
+      { p: makePolaroid(ctx, 'kn_cast_coco_1', { w: 0.60, label: '舞台近照 #02' }), phase: 0.35, yOff: 0.95, rz: 0.12 },
+      { p: makePolaroid(ctx, 'kn_fitting_0', { w: 0.62, label: '鎖定目標 #03' }), phase: 0.70, yOff: 0.25, rz: -0.08 },
+    ];
+    snaps.forEach((sn) => { sn.p.setOpacity(0); scene.add(sn.p.group); });
 
     const spot = makeSoftSpot(W, { color: '#ff965a', opacity: 0.14, r: 3.4, h: 8.6, pos: [-1.35, 4.3, 2.25] });
     scene.add(spot.mesh);
@@ -100,8 +120,8 @@ export const concept = {
 
     const camRig = rig(cam, [
       { p: [-0.2, 2.15, 9.4], t: [-0.4, 1.65, -2.2], fov: 35 },
-      { p: [0.35, 2.95, 4.4], t: [0.0, 2.45, -4.5], fov: 31, ease: 2.6 },
-      { p: [3.9, 1.78, 5.4], t: [0.95, 1.45, 1.7], fov: 32, ease: 2.2 },
+      { p: [0.35, 2.95, 4.4], t: [-0.35, 2.15, -3.2], fov: 31, ease: 2.6 },
+      { p: [3.9, 1.78, 5.4], t: [0.65, 1.42, 1.75], fov: 32, ease: 2.2 },
       { p: [0.0, 2.6, 8.6], t: [0.0, 2.2, -2.4], fov: 37, ease: 1.8 },
     ], {
       drift(s, P) { P.x += Math.sin(s.t * 0.22) * 0.13; P.y += Math.cos(s.t * 0.18) * 0.04; },
@@ -114,19 +134,60 @@ export const concept = {
         if (dust.U) dust.U.uT.value = s.t;
         camRig(s);
         const b1 = s.k(1, 0, 1.8, E.io2);
-        const b2 = s.k(2, 0, 2.0, E.io2);
+        const b2 = s.k(2, 0, 2.2, E.io2);
         const b3 = s.k(3, 0, 0.8, E.out2);
+        const stealthActive = b1 * (1 - b3);
+
+        // Beat 0-1: Coco performs on stage with energetic sway, then freezes as mascot closes in on Beat 2
+        const danceAmp = 1 - b2 * 0.85;
+        const cocoX = -1.35 + Math.sin(s.t * 1.15) * 0.35 * danceAmp;
+        const cocoY = Math.abs(Math.sin(s.t * 2.3)) * 0.04 * danceAmp;
+        coco.position.set(cocoX, cocoY, 2.25);
+        coco.rotation.y = 0.22 + Math.sin(s.t * 1.4) * 0.08 * danceAmp;
+        spot.mesh.position.x = cocoX;
+
+        // Beat 1: K 大 tracks Coco with 400mm telephoto laser sightline, viewfinder reticle & double-burst shutter flashes
+        const kdaLens = [0.16, 4.18, -6.55];
+        const cocoFace = [cocoX, 1.32 + cocoY, 2.25];
+        sight.set(kdaLens, cocoFace, stealthActive * (1 - b2 * 0.35), s.t);
+        sight.ring.lookAt(cam.position);
+        const fl = lensFlash.pulse(s.t, stealthActive * (1 - b2 * 0.5), { period: 1.5, burst: 2 });
+        lensFlash.mesh.lookAt(cam.position);
+
+        reticle.mesh.position.set(cocoX, 1.28 + cocoY, 2.52);
+        reticle.mesh.lookAt(cam.position);
+        reticle.mat.opacity = stealthActive * (0.78 + fl * 0.22) * (1 - b2 * 0.6);
+        reticle.mesh.visible = reticle.mat.opacity > 0.02;
+
+        // Captured stealth Polaroids drift continuously from Coco back toward K 大's bleachers
+        snaps.forEach((sn) => {
+          const u = (s.t * 0.16 + sn.phase) % 1;
+          const easeU = E.io2(u);
+          sn.p.group.position.set(
+            cocoX + (0.0 - cocoX) * easeU + Math.sin(u * Math.PI) * 0.55,
+            1.35 + sn.yOff + (4.0 - 1.35) * easeU,
+            2.1 + (-6.3 - 2.1) * easeU
+          );
+          sn.p.group.rotation.z = sn.rz + Math.sin(s.t * 1.4 + sn.phase * 6) * 0.06;
+          sn.p.group.lookAt(cam.position);
+          const fade = Math.sin(u * Math.PI);
+          sn.p.setOpacity(fade * stealthActive * (1 - b2 * 0.45));
+        });
+
         receipts.forEach((m, i) => {
           const op = clamp((i < 3 ? b1 : b2) * 0.92 * (1 - b3));
           m.material.opacity = op;
           m.visible = op > 0.02;
           m.position.y = 0.95 + (i % 3) * 0.42 + Math.sin(s.t * 1.1 + i) * 0.06;
         });
-        coco.rotation.y = 0.22 + Math.sin(s.t * 1.4) * 0.05 * (1 - b2 * 0.5);
-        mascot.group.position.x = 2.95 - b2 * 1.05;
-        mascot.head.rotation.z = -b2 * 0.16;
-        mascot.redDot.visible = Math.sin(s.t * 3.5) > -0.3 || b2 > 0.2;
-        spot.u.uA.value = 0.14 * (1 - clamp(s.exit * 1.5));
+
+        // Beat 2: Mascot stalks forward step-by-step from right shadow toward Coco & tilts head 15°
+        mascot.group.position.x = 3.4 - b2 * 2.15;
+        mascot.group.position.z = 1.85 + b2 * 0.25;
+        mascot.group.position.y = Math.abs(Math.sin(b2 * Math.PI * 4)) * 0.035 * (b2 < 0.98 ? 1 : 0);
+        mascot.head.rotation.z = -b2 * 0.24;
+        mascot.redDot.visible = Math.sin(s.t * 4.5) > -0.3 || b2 > 0.2;
+        spot.u.uA.value = (0.14 - b2 * 0.06 + fl * 0.05) * (1 - clamp(s.exit * 1.5));
         sh.update(s);
       },
       render(rt, s) { st.render(rt, s); },

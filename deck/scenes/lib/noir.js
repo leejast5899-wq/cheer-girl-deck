@@ -369,3 +369,189 @@ export function makeCinemaCam(W, { label = 'A 機 FX3', color = '#d64136', coneL
   grp.add(head);
   return { group: grp, head, cone };
 }
+
+// Animated telephoto / stalking sightline beam + pulsing target ring between two 3D points
+export function makeSightline({ color = '#ff3628', radius = 0.009 } = {}) {
+  const grp = new THREE.Group();
+  const beamMat = new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 1, 6), beamMat);
+  const ringMat = new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.11, 0.14, 32), ringMat);
+  const dotMat = new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), dotMat);
+  grp.add(beam, ring, dot);
+
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _dir = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+  function set(pA, pB, opacity = 1, t = 0) {
+    _a.set(pA[0], pA[1], pA[2]);
+    _b.set(pB[0], pB[1], pB[2]);
+    const len = Math.max(0.001, _a.distanceTo(_b));
+    _dir.copy(_b).sub(_a).normalize();
+    beam.position.copy(_a).add(_b).multiplyScalar(0.5);
+    beam.scale.set(1, len, 1);
+    beam.quaternion.setFromUnitVectors(_up, _dir);
+    ring.position.copy(_b);
+    ring.scale.setScalar(0.85 + 0.35 * Math.sin(t * 5.0));
+    dot.position.copy(_b);
+    const op = Math.max(0, Math.min(1, opacity));
+    beamMat.opacity = op * 0.52;
+    ringMat.opacity = op * 0.85;
+    dotMat.opacity = op;
+    grp.visible = op > 0.01;
+  }
+  return { group: grp, set, ring };
+}
+
+// Soft radial camera-shutter flash burst (for stealth telephoto / paparazzi bursts)
+export function makeShutterFlash({ color = '#eef7ff', size = 1.4 } = {}) {
+  const tex = signTex((g, w, h) => {
+    const rg = g.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w / 2);
+    rg.addColorStop(0, 'rgba(255,255,255,1)');
+    rg.addColorStop(0.22, 'rgba(220,242,255,0.72)');
+    rg.addColorStop(0.55, 'rgba(120,195,245,0.18)');
+    rg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = rg;
+    g.fillRect(0, 0, w, h);
+  }, 256, 256);
+  const mat = new THREE.MeshBasicMaterial({
+    map: tex, color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
+  mesh.visible = false;
+  function pulse(t, active, { period = 1.6, burst = 1 } = {}) {
+    if (active <= 0.01) { mat.opacity = 0; mesh.visible = false; return 0; }
+    const cyc = (t % period) / period;
+    let fl = 0;
+    if (cyc < 0.07) fl = Math.sin((cyc / 0.07) * Math.PI);
+    else if (burst > 1 && cyc > 0.11 && cyc < 0.17) fl = Math.sin(((cyc - 0.11) / 0.06) * Math.PI) * 0.85;
+    const op = fl * active;
+    mat.opacity = op;
+    mesh.scale.setScalar(0.55 + op * 0.95);
+    mesh.visible = op > 0.02;
+    return op;
+  }
+  return { mesh, pulse, mat };
+}
+
+// Floating 1.50:1 viewfinder tracking reticle with REC blink (for peeping / telephoto lock-on)
+export function makeViewfinderReticle({ w = 1.25, h = 0.84, color = '#e8c98a', label = 'REC · 400mm' } = {}) {
+  const tex = signTex((g, cw, ch) => {
+    g.clearRect(0, 0, cw, ch);
+    const m = 32, tk = 64;
+    g.strokeStyle = color;
+    g.lineWidth = 10;
+    for (const [x, y, dx, dy] of [[m, m, tk, tk], [cw - m, m, -tk, tk], [m, ch - m, tk, -tk], [cw - m, ch - m, -tk, -tk]]) {
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx, y); g.moveTo(x, y); g.lineTo(x, y + dy); g.stroke();
+    }
+    // Center AF brackets
+    g.strokeStyle = 'rgba(255, 70, 56, 0.85)';
+    g.lineWidth = 6;
+    g.strokeRect(cw / 2 - 44, ch / 2 - 44, 88, 88);
+    // Top-right REC tag
+    g.fillStyle = '#ff3628';
+    g.beginPath(); g.arc(m + 28, m + 36, 14, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#f5eee2';
+    g.font = '700 38px "JetBrainsMono", monospace';
+    g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.fillText(label, m + 56, m + 38);
+  }, 768, 512);
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  mesh.visible = false;
+  return { mesh, mat };
+}
+
+// Floating 4x6 instant Polaroid stealth snapshot card (for captured photos drifting or hanging on red threads)
+export function makePolaroid(ctx, key, { w = 0.62, label = '', accent = '#d94532' } = {}) {
+  const h = w * 1.18;
+  const grp = new THREE.Group();
+  const frameTex = signTex((g, cw, ch) => {
+    g.fillStyle = '#ede6d8';
+    g.fillRect(0, 0, cw, ch);
+    g.strokeStyle = 'rgba(40,30,24,0.22)';
+    g.lineWidth = 8;
+    g.strokeRect(4, 4, cw - 8, ch - 8);
+    if (label) {
+      g.fillStyle = '#241e1c';
+      g.font = '700 44px "NotoSansTC", sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(label, cw / 2, ch * 0.90);
+    }
+  }, 512, 604);
+  const frameMat = new THREE.MeshBasicMaterial({ map: frameTex, transparent: true, opacity: 1, side: THREE.DoubleSide });
+  const frame = new THREE.Mesh(new THREE.PlaneGeometry(w, h), frameMat);
+  const picMat = new THREE.MeshBasicMaterial({ map: ctx.tex(key), transparent: true, opacity: 1 });
+  const pic = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.86, w * 0.86), picMat);
+  pic.position.set(0, h * 0.08, 0.004);
+  const pin = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), new THREE.MeshBasicMaterial({ color: accent }));
+  pin.position.set(0, h * 0.45, 0.012);
+  grp.add(frame, pic, pin);
+  function setOpacity(op) {
+    const c = Math.max(0, Math.min(1, op));
+    frameMat.opacity = c;
+    picMat.opacity = c;
+    pin.visible = c > 0.1;
+    grp.visible = c > 0.02;
+  }
+  return { group: grp, setOpacity };
+}
+
+// Draped string of warm fairy lights for K 大's shrine wall (can click off bulb-by-bulb)
+export function makeFairyLights(points, { color = '#ffd28a' } = {}) {
+  const grp = new THREE.Group();
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+  const wire = new THREE.Mesh(
+    new THREE.TubeGeometry(curve, 36, 0.006, 5, false),
+    new THREE.MeshBasicMaterial({ color: '#242026' })
+  );
+  grp.add(wire);
+  const bulbs = [];
+  const count = 14;
+  const geo = new THREE.SphereGeometry(0.036, 8, 8);
+  for (let i = 0; i < count; i++) {
+    const pt = curve.getPoint((i + 0.5) / count);
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95 });
+    const b = new THREE.Mesh(geo, mat);
+    b.position.copy(pt).add(new THREE.Vector3(0, -0.04, 0.01));
+    grp.add(b);
+    bulbs.push({ mesh: b, mat, idx: i });
+  }
+  function update(t, litRatio = 1) {
+    bulbs.forEach((b) => {
+      const thresh = b.idx / count;
+      const on = litRatio > thresh ? 1 : 0;
+      const tw = 0.72 + 0.28 * Math.sin(t * 2.8 + b.idx * 1.3);
+      b.mat.opacity = on * tw;
+      b.mesh.scale.setScalar(on ? 0.85 + 0.25 * tw : 0.35);
+    });
+  }
+  return { group: grp, update };
+}
+
+// Clinical flickering overhead fluorescent tube fixture
+export function makeFluorescentBar(w = 3.6, { color = '#e6f6ff' } = {}) {
+  const grp = new THREE.Group();
+  const housing = new THREE.Mesh(
+    new THREE.BoxGeometry(w + 0.12, 0.07, 0.14),
+    new THREE.MeshBasicMaterial({ color: '#1a1e26' })
+  );
+  housing.position.y = 0.04;
+  const tubeMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 });
+  const tube = new THREE.Mesh(new THREE.BoxGeometry(w, 0.045, 0.08), tubeMat);
+  grp.add(housing, tube);
+  function setPower(t, power, seed = 0) {
+    const p = Math.max(0, Math.min(1, power));
+    // Realistic ballast buzz flicker during startup (0.05..0.55) or dying out
+    const unstable = p > 0.02 && p < 0.6 ? (Math.sin(t * 48 + seed * 7) > -0.25 ? 1 : 0.15) : 1;
+    const op = p * unstable;
+    tubeMat.opacity = op;
+    return op;
+  }
+  return { group: grp, setPower, tubeMat };
+}

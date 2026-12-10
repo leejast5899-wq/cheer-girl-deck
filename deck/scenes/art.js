@@ -1,11 +1,14 @@
-// 08 美術提案 — K 大房間：啦啦隊週邊滿牆佈置・海報、應援毛巾、收藏小物與螢幕幽藍 (P.18)
+// 08 美術提案 — K 大房間：應援暖色燈串、紅線搖曳拍立得牆、幽藍螢幕掃描與逐顆熄燈凝視 (P.18)
 import * as THREE from 'three';
-import { stage, E } from '@engine/scene.js';
+import { stage, E, clamp, lerp } from '@engine/scene.js';
 import { byId } from '../script.js';
 import { shell } from './lib/shell.js';
 import { rig } from './lib/kit.js';
 import { paperWorld, paperMat, backdrop } from './lib/paper.js';
-import { makeFrameCard, makeSilhouette, makeDust, darkWallTex, signTex } from './lib/noir.js';
+import {
+  makeFrameCard, makeSilhouette, makeDust, darkWallTex, signTex,
+  makeFairyLights, makePolaroid, lerpHex,
+} from './lib/noir.js';
 
 const S = byId('art');
 
@@ -56,6 +59,53 @@ export const art = {
     monFrame.position.set(0, 1.22, -1.95);
     scene.add(monFrame);
 
+    // Animated eerie cyan CRT scanline bar + soft monitor projection glow cone
+    const monScanMat = new THREE.MeshBasicMaterial({
+      color: '#9eeeff', transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const monScan = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 0.055), monScanMat);
+    monScan.position.set(0, 1.22, -1.90);
+    scene.add(monScan);
+
+    // Draped warm idol shrine fairy lights across the upper back wall (click off bulb-by-bulb on Beat 2!)
+    const fairyTop = makeFairyLights(
+      [[-4.8, 4.15, -2.36], [-2.4, 3.72, -2.36], [0, 3.98, -2.36], [2.4, 3.72, -2.36], [4.8, 4.15, -2.36]],
+      { color: '#ffd48a' }
+    );
+    const fairySide = makeFairyLights(
+      [[-4.7, 3.3, -2.32], [-3.8, 2.95, -2.32], [-2.5, 3.18, -2.32]],
+      { color: '#ffae66' }
+    );
+    scene.add(fairyTop.group, fairySide.group);
+
+    // Red obsession cord strung across the wall holding 5 gently swaying stealth Polaroids of Coco
+    const cordCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-4.4, 1.98, -2.34),
+      new THREE.Vector3(-2.1, 1.72, -2.34),
+      new THREE.Vector3(0.0, 1.84, -2.34),
+      new THREE.Vector3(2.1, 1.72, -2.34),
+      new THREE.Vector3(4.4, 1.98, -2.34),
+    ]);
+    const redCord = new THREE.Mesh(
+      new THREE.TubeGeometry(cordCurve, 40, 0.007, 5, false),
+      new THREE.MeshBasicMaterial({ color: '#d9382a' })
+    );
+    scene.add(redCord);
+
+    const wallSnaps = [
+      { key: 'kn_cast_coco_0', u: 0.14, lbl: '舞台 01' },
+      { key: 'kn_cast_coco_1', u: 0.30, lbl: '近拍 02' },
+      { key: 'kn_fitting_0', u: 0.50, lbl: '#23 應援' },
+      { key: 'kn_makeup_1', u: 0.70, lbl: '笑容 04' },
+      { key: 'kn_art_1', u: 0.86, lbl: '私藏 05' },
+    ].map((item, i) => {
+      const p = makePolaroid(ctx, item.key, { w: 0.44, label: item.lbl });
+      const pt = cordCurve.getPoint(item.u);
+      p.group.position.set(pt.x, pt.y - 0.24, pt.z + 0.03);
+      scene.add(p.group);
+      return { p, phase: i * 1.15 };
+    });
+
     // Hanging cheerleading towels on left wall + shelf of collectibles
     const towelM1 = paperMat(W, { color: '#d95432', color2: '#b0381e', solid: true, gold: 0.4 });
     const towelM2 = paperMat(W, { color: '#e8b97c', color2: '#c48d4a', solid: true, gold: 0.4 });
@@ -87,18 +137,24 @@ export const art = {
     a1.group.rotation.y = -0.34;
     scene.add(a1.group);
 
-    // K 大 (no camera) standing in the eerie cyan glow beside his shrine desk
+    // K 大 (no camera) standing in the eerie cyan glow beside his shrine desk — slowly turns toward viewer as lights go out!
     const kDa = makeSilhouette(W, { role: 'kda', height: 1.66, shadow: true });
     kDa.position.set(1.25, 0, -0.75);
-    kDa.rotation.y = -0.38;
+    kDa.rotation.y = -0.68;
     scene.add(kDa);
+
+    // Subtle crimson breathing recording LED on the PC desk tower as room plunges into darkness
+    const deskLedMat = new THREE.MeshBasicMaterial({ color: '#ff3426', transparent: true, opacity: 0.3 });
+    const deskLed = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), deskLedMat);
+    deskLed.position.set(0.95, 0.84, -1.55);
+    scene.add(deskLed);
 
     const dust = makeDust(scene, { color: '#58c0e6', color2: '#ffd2a2', count: 120, box: [10, 4.5, 7] });
 
     const camRig = rig(cam, [
       { p: [0.0, 1.85, 4.2], t: [0.0, 1.8, -1.9], fov: 35 },
       { p: [-1.8, 1.75, 2.8], t: [-1.2, 1.75, -1.8], fov: 34, ease: 2.4 },
-      { p: [1.5, 1.65, 2.4], t: [0.6, 1.45, -1.5], fov: 32, ease: 2.3 },
+      { p: [1.5, 1.65, 2.35], t: [0.65, 1.42, -1.2], fov: 31, ease: 2.3 },
       { p: [0.0, 2.0, 5.2], t: [0.0, 1.75, -1.8], fov: 36, ease: 1.8 },
     ], {
       drift(s, P) { P.x += Math.sin(s.t * 0.26) * 0.08; },
@@ -111,11 +167,41 @@ export const art = {
         if (dust.U) dust.U.uT.value = s.t;
         camRig(s);
         const b1 = s.k(1, 0, 1.8, E.io2);
-        const b2 = s.k(2, 0, 1.8, E.io2);
-        a2.focus(Math.max(1 - b1, 0.52), { dimMin: 0.45 });
-        a0.focus(b1 * (1 - b2 * 0.55), { dimMin: 0.45 });
-        a1.focus(b2, { dimMin: 0.45 });
-        W.set({ lampI: 3.4 - b2 * 1.1 + Math.sin(s.t * 5.0) * 0.15 });
+        const b2 = s.k(2, 0, 2.4, E.io2);
+        const b3 = s.k(3, 0, 0.8, E.out2);
+        const darkOut = b2 * (1 - b3);
+
+        a2.focus(Math.max(1 - b1, 0.45 * (1 - darkOut * 0.4)), { dimMin: 0.38 });
+        a0.focus(b1 * (1 - b2 * 0.55), { dimMin: 0.38 });
+        a1.focus(b2, { dimMin: 0.38 });
+
+        // Beat 0-1: Warm fairy lights twinkle over the merch shrine; Beat 2: click off bulb-by-bulb into cyan darkness!
+        const litRatio = 1 - darkOut * 1.05;
+        fairyTop.update(s.t, litRatio);
+        fairySide.update(s.t + 1.2, litRatio);
+
+        // Swaying Polaroids hung along the red obsession cord
+        wallSnaps.forEach((ws) => {
+          ws.p.group.rotation.z = Math.sin(s.t * 1.35 + ws.phase) * 0.065;
+          ws.p.setOpacity(1 - darkOut * 0.45);
+        });
+
+        // CRT cyan monitor scanline sweeps vertically & pulses eerie cold light across the dark room
+        monScan.position.y = 0.94 + ((s.t * 0.72) % 1) * 0.56;
+        monScanMat.opacity = (0.35 + 0.35 * darkOut) * (0.8 + 0.2 * Math.sin(s.t * 11.0));
+        deskLedMat.opacity = 0.25 + 0.75 * darkOut * (0.5 + 0.5 * Math.sin(s.t * 5.5));
+
+        // Room light smoothly plunges from warm shrine lights -> cold cyan CRT glow only
+        W.set({
+          key: lerpHex('#8cc8e6', '#2886b4', darkOut),
+          keyI: lerp(1.45, 0.42, darkOut),
+          lamp: lerpHex('#66c6e8', '#2cbcf0', darkOut),
+          lampI: lerp(3.4, 2.2, darkOut) + Math.sin(s.t * 6.5) * (0.14 + darkOut * 0.2),
+        });
+
+        // Beat 2: K 大 slowly steps forward and turns his head/body toward the viewer in the eerie blue glow
+        kDa.rotation.y = lerp(-0.68, -0.08, darkOut);
+        kDa.position.set(lerp(1.25, 1.02, darkOut), 0, lerp(-0.75, -0.32, darkOut));
         sh.update(s);
       },
       render(rt, s) { st.render(rt, s); },

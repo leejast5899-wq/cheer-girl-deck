@@ -1,11 +1,14 @@
-// 05 演員定案 — 五位定案角色 (P.9–P.13：洪紫緹 可可、陸子刊 K 大、王為心 經紀人、陳羿岑 舞者、賴伊柔 舞者)
+// 05 演員定案 — 五位定案角色 (P.9–P.13：動態點名追光、K大➔可可紅色窺視線、經紀人金色權力網與舞者群像)
 import * as THREE from 'three';
-import { stage, E } from '@engine/scene.js';
+import { stage, E, clamp, lerp } from '@engine/scene.js';
 import { byId } from '../script.js';
 import { shell } from './lib/shell.js';
 import { rig } from './lib/kit.js';
 import { paperWorld, backdrop } from './lib/paper.js';
-import { makeFrameCard, makeSoftSpot, makeDust, darkWallTex } from './lib/noir.js';
+import {
+  makeFrameCard, makeSoftSpot, makeDust, darkWallTex,
+  makeSightline, makeShutterFlash, makeViewfinderReticle,
+} from './lib/noir.js';
 
 const S = byId('casting');
 
@@ -79,9 +82,37 @@ export const casting = {
     cD2Alt.group.rotation.y = -0.52;
     scene.add(cD2Alt.group);
 
-    // Twin soft theatrical overhead spots (pure live-action portrait gallery — no clashing paper cutouts in front)
-    scene.add(makeSoftSpot(W, { color: '#ffd9a8', opacity: 0.12, r: 2.6, h: 6.5, pos: [-2.8, 3.2, -0.5] }).mesh);
-    scene.add(makeSoftSpot(W, { color: '#9ee0f6', opacity: 0.10, r: 2.8, h: 6.5, pos: [3.6, 3.2, -0.5] }).mesh);
+    // Dynamic stage roll-call spotlights (sweeping across lead & supporting cast)
+    const leadSpot = makeSoftSpot(W, { color: '#ffd9a8', opacity: 0.14, r: 2.6, h: 6.5, pos: [-3.2, 3.2, -0.5] });
+    const supSpot = makeSoftSpot(W, { color: '#9ee0f6', opacity: 0.12, r: 2.8, h: 6.5, pos: [3.6, 3.2, -0.5] });
+    scene.add(leadSpot.mesh, supSpot.mesh);
+
+    // Narrative power & stalking relationship lines between the 5 confirmed cast members
+    // 1) K 大 -> 可可: Crimson obsessive stalking sightline + subtle viewfinder lock + camera flash
+    const gazeLine = makeSightline({ color: '#ff3628', radius: 0.01 });
+    scene.add(gazeLine.group);
+    const gazeFlash = makeShutterFlash({ color: '#fff3e2', size: 1.3 });
+    gazeFlash.mesh.position.set(-1.75, 2.25, -1.92);
+    scene.add(gazeFlash.mesh);
+    const cocoRet = makeViewfinderReticle({ w: 1.55, h: 1.05, color: '#ff5242', label: 'TARGET · 可可' });
+    cocoRet.mesh.position.set(-4.18, 2.25, -0.82);
+    cocoRet.mesh.rotation.y = 0.28;
+    scene.add(cocoRet.mesh);
+
+    // 2) 經紀人 (王為心) -> 可可 & 舞者群像: Golden industry contract / management authority links
+    const mgrToCoco = makeSightline({ color: '#e8b97c', radius: 0.008 });
+    const mgrToD1 = makeSightline({ color: '#e8b97c', radius: 0.008 });
+    const mgrToD2 = makeSightline({ color: '#e8b97c', radius: 0.007 });
+    scene.add(mgrToCoco.group, mgrToD1.group, mgrToD2.group);
+
+    // Subtle golden theatrical ensemble arc on floor unifying the 5-person cast on Beat 2
+    const stageArcMat = new THREE.MeshBasicMaterial({
+      color: '#e8b97c', transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const stageArc = new THREE.Mesh(new THREE.RingGeometry(5.2, 5.26, 72, 1, Math.PI * 0.12, Math.PI * 0.76), stageArcMat);
+    stageArc.rotation.x = -Math.PI / 2;
+    stageArc.position.set(0.3, 0.03, 1.5);
+    scene.add(stageArc);
 
     const dust = makeDust(scene, { color: '#ffd8b0', color2: '#68d4f4', count: 140 });
 
@@ -100,13 +131,44 @@ export const casting = {
         W.tick(s, cam);
         if (dust.U) dust.U.uT.value = s.t;
         camRig(s);
+        const b0 = s.k(0, 0.2, 1.8, E.io2);
         const b1 = s.k(1, 0, 1.8, E.io2);
         const b2 = s.k(2, 0, 1.6, E.io2);
+        const b3 = s.k(3, 0, 0.8, E.out2);
         const leadF = Math.max(1 - b1, b2 * 0.9);
         const supF = Math.max(b1 * (1 - b2 * 0.1), b2 * 0.9);
         cCoco.focus(leadF); cCocoField.focus(leadF * 0.92); cKda.focus(leadF);
         cMgr.focus(Math.max(0.75, b2));
         cD1.focus(supF); cD2.focus(supF); cD2Alt.focus(supF * 0.92);
+
+        // Beat 0: Roll-call spotlight sweeps between Coco & K 大; crimson stalking sightline + lock-on flash connect them
+        const sweepLead = Math.sin(s.t * 0.95) * 1.15;
+        leadSpot.mesh.position.x = -3.0 + sweepLead;
+        leadSpot.u.uA.value = (0.14 * leadF) * (1 - clamp(s.exit * 1.5));
+
+        const gazeOp = b0 * Math.max(1 - b1 * 0.85, b2 * 0.92) * (1 - b3);
+        gazeLine.set([-1.75, 2.3, -2.02], [-4.22, 2.28, -1.05], gazeOp * 0.9, s.t);
+        gazeLine.ring.lookAt(cam.position);
+        const fl = gazeFlash.pulse(s.t, gazeOp * (1 - b2 * 0.45), { period: 1.8, burst: 2 });
+        gazeFlash.mesh.lookAt(cam.position);
+        cocoRet.mat.opacity = gazeOp * (0.72 + fl * 0.28) * (1 - b2 * 0.35);
+        cocoRet.mesh.visible = cocoRet.mat.opacity > 0.02;
+
+        // Beat 1-2: Golden industry authority links from Manager -> Dancers & Coco + gentle dancer rhythm float
+        const supOp = b1 * (1 - b3);
+        supSpot.mesh.position.x = lerp(2.2, 5.2, 0.5 + 0.5 * Math.sin(s.t * 0.9));
+        supSpot.u.uA.value = (0.12 * supF) * (1 - clamp(s.exit * 1.5));
+        mgrToD1.set([1.55, 2.25, -2.02], [4.1, 2.25, -1.25], supOp * 0.82, s.t);
+        mgrToD2.set([1.55, 2.25, -2.02], [5.9, 2.25, -0.25], supOp * 0.72, s.t);
+        mgrToCoco.set([1.55, 2.25, -2.02], [-4.2, 2.25, -1.1], b2 * (1 - b3) * 0.78, s.t);
+        mgrToD1.ring.lookAt(cam.position);
+        mgrToD2.ring.lookAt(cam.position);
+        mgrToCoco.ring.lookAt(cam.position);
+
+        // Subtle rhythmic float on the two cheer dancers when introduced
+        cD1.group.position.y = 2.22 + Math.sin(s.t * 2.1) * 0.045 * supF;
+        cD2.group.position.y = 2.22 + Math.sin(s.t * 2.1 + 1.2) * 0.045 * supF;
+        stageArcMat.opacity = clamp(b2 * 0.52 * (1 - b3) * (0.78 + 0.22 * Math.sin(s.t * 2.6)));
         sh.update(s);
       },
       render(rt, s) { st.render(rt, s); },
