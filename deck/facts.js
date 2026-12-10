@@ -1,24 +1,24 @@
-// Verified production metrics from 《樂天，女孩》 Story Bible v7 & Production Pack v9.
+// Production proposal sources from 《樂天，女孩》製作簡報 (導演：翁宣叡 / 製片：徐子薇).
 export const FACTS = {
-  'F-01': {
-    claim: '全片 17 場、片長 20–21 分鐘，對白由 1,252 字瘦身 46.2% 至 674 字。',
-    short: '17 場・674 字對白',
-    source: '第九版實拍定本（v9）',
-    url: 'https://github.com/romanticamaj/cinematic-deck',
+  'K-01': {
+    claim: '核心概念與短片視覺方向：寫實日常開場、1/8 黑柔焦、靜態定鏡窺視與鏡像前後呼應。',
+    short: '核心概念・短片視覺',
+    source: '《樂天，女孩》創意提案',
+    url: 'https://github.com/leejast5899-wq/cheer-girl-deck',
     verified: true,
   },
-  'F-02': {
-    claim: '全片 100% 零後製特效（0 VFX）、0 臨演、兩日殺青、總預算控管於 NT$30,000 內。',
-    short: '0 VFX・NT$30,000',
-    source: '第九版製片拆場手冊',
-    url: 'https://github.com/romanticamaj/cinematic-deck',
+  'K-02': {
+    claim: '攝影與燈光對標《藍色恐懼》×《黑天鵝》：偶像舞台反差、狂粉窺視、螢幕幽藍與壓黑終局。',
+    short: '藍色恐懼 × 黑天鵝',
+    source: '攝影與燈光參考提案',
+    url: 'https://github.com/leejast5899-wq/cheer-girl-deck',
     verified: true,
   },
-  'F-03': {
-    claim: '雙機 4K 24fps S-Log3（FX3 + ZV-E1），機內 1.50:1 / 4:3 遮幅，A 機掛 1/8 黑柔焦。',
-    short: 'FX3 + ZV-E1 雙機',
-    source: '器材定案單與分鏡手冊',
-    url: 'https://github.com/romanticamaj/cinematic-deck',
+  'K-03': {
+    claim: '定案演員陣容、台北體育館場勘與 K 大房間美術提案（劇本持續深化調整中）。',
+    short: '演員定案・場勘與美術',
+    source: '製作簡報籌備定案',
+    url: 'https://github.com/leejast5899-wq/cheer-girl-deck',
     verified: true,
   },
 };

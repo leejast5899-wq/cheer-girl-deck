@@ -1,4 +1,4 @@
-// Shared Route A 3D props, paper-grain textures, dust particles & AI cut-paper standees for 《樂天，女孩》 (Cheer, Girl).
+// Shared Route A 3D props, museum lightboxes, volumetric soft spots, dust motes & AI cut-paper standees for 《樂天，女孩》 (Cheer, Girl).
 import * as THREE from 'three';
 import { NOISE } from '@engine/engine/glsl.js';
 import { makeParticles } from '@engine/world/world.js';
@@ -38,6 +38,123 @@ export function makeDust(scene, {
   return p;
 }
 
+// Soft-edge volumetric spotlight cone (smooth fresnel + vertical fade, zero hard trapezoid cut)
+export function makeSoftSpot(W, { color = '#ff965a', opacity = 0.14, r = 3.2, h = 8.4, pos = [0, 4.2, 0] } = {}) {
+  const u = { uC: { value: new THREE.Color(color) }, uA: { value: opacity }, uCam: W.U.uCam };
+  const mat = new THREE.RawShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    uniforms: u,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    vertexShader: `${P3}
+      in vec3 position,normal; in vec2 uv;
+      uniform mat4 modelMatrix,viewMatrix,projectionMatrix;
+      out vec3 vW,vN; out vec2 vUv;
+      void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=normalize(mat3(modelMatrix)*normal); vUv=uv; gl_Position=projectionMatrix*viewMatrix*w; }`,
+    fragmentShader: `${P3}
+      in vec3 vW,vN; in vec2 vUv; out vec4 o;
+      uniform vec3 uC,uCam; uniform float uA;
+      void main(){
+        vec3 V=normalize(uCam - vW);
+        float edge=pow(abs(dot(normalize(vN), V)), 2.2);
+        float vfade=smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.62, vUv.y);
+        o=vec4(uC, edge * vfade * uA);
+      }`,
+  });
+  const mesh = new THREE.Mesh(new THREE.ConeGeometry(r, h, 32, 1, true), mat);
+  mesh.position.set(...pos);
+  return { mesh, u };
+}
+
+// Refined beveled obsidian & brushed-gold museum gallery lightbox for Keynote reference photos & cast portraits
+export function makeFrameCard(ctx, W, key, {
+  h = null,
+  w = null,
+  title = '',
+  sub = '',
+  accent = '#d8b068',
+  backColor = '#141118',
+  glow = true,
+  shadow = true,
+  yCenter = true,
+} = {}) {
+  const asp = CAST[key] || 1.5;
+  let pw, ph;
+  if (w != null && h != null) { pw = w; ph = h; }
+  else if (h != null) { ph = h; pw = h * asp; }
+  else if (w != null) { pw = w; ph = w / asp; }
+  else { pw = 2.4; ph = pw / asp; }
+
+  const grp = new THREE.Group();
+  const pad = 0.08;
+  const fw = pw + pad * 2;
+  const fh = ph + pad * 2;
+  const cy = yCenter ? 0 : fh / 2;
+
+  const boxM = paperMat(W, { color: backColor, color2: '#1f1b24', solid: true, gold: 0.35, rim: 0.45 });
+  const backing = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, 0.055), boxM);
+  backing.position.y = cy;
+  grp.add(backing);
+
+  // Subtle brushed-gold hairline rim around image
+  if (glow) {
+    const trimM = new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.78 });
+    const tW = fw + 0.02, tH = fh + 0.02, tB = 0.018;
+    const top = new THREE.Mesh(new THREE.BoxGeometry(tW, tB, 0.062), trimM); top.position.set(0, cy + fh / 2, 0);
+    const bot = new THREE.Mesh(new THREE.BoxGeometry(tW, tB, 0.062), trimM); bot.position.set(0, cy - fh / 2, 0);
+    const lft = new THREE.Mesh(new THREE.BoxGeometry(tB, tH, 0.062), trimM); lft.position.set(-fw / 2, cy, 0);
+    const rgt = new THREE.Mesh(new THREE.BoxGeometry(tB, tH, 0.062), trimM); rgt.position.set(fw / 2, cy, 0);
+    grp.add(top, bot, lft, rgt);
+  }
+
+  const photo = new THREE.Mesh(
+    new THREE.PlaneGeometry(pw, ph),
+    new THREE.MeshBasicMaterial({ map: ctx.tex(key) })
+  );
+  photo.position.set(0, cy, 0.032);
+  grp.add(photo);
+
+  if (title || sub) {
+    const capH = 0.36;
+    const capTex = signTex((g, cw, ch) => {
+      g.clearRect(0, 0, cw, ch);
+      g.fillStyle = 'rgba(10, 9, 14, 0.90)';
+      g.fillRect(0, 0, cw, ch);
+      g.fillStyle = accent;
+      g.fillRect(0, 0, 12, ch);
+      if (title) {
+        g.fillStyle = '#f5eee2';
+        g.font = '700 64px "NotoSansTC", sans-serif';
+        g.textAlign = 'left';
+        g.textBaseline = 'middle';
+        g.fillText(title, 34, sub ? ch * 0.38 : ch * 0.5);
+      }
+      if (sub) {
+        g.fillStyle = '#c4bab0';
+        g.font = '400 42px "NotoSansTC", sans-serif';
+        g.textAlign = 'left';
+        g.textBaseline = 'middle';
+        g.fillText(sub, 34, title ? ch * 0.76 : ch * 0.5);
+      }
+    }, 1024, 192);
+    const capMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(fw, capH),
+      new THREE.MeshBasicMaterial({ map: capTex, transparent: true })
+    );
+    capMesh.position.set(0, cy - fh / 2 - capH * 0.56, 0.02);
+    grp.add(capMesh);
+  }
+
+  if (shadow) {
+    const sh = blob(fw * 0.45, 0.45);
+    sh.position.y = yCenter ? -fh / 2 - 0.12 : 0.01;
+    grp.add(sh);
+  }
+  return { group: grp, w: fw, h: fh };
+}
+
 // Taipei Gymnasium maple court floor texture with subtle warm-dark paper wood planks
 export function mapleFloorTex() {
   return signTex((g, w, h) => {
@@ -65,31 +182,7 @@ export function mapleFloorTex() {
   }, 1024, 1024);
 }
 
-// Rain-slicked late-night arcade pavement texture with cold-cyan & sodium reflections
-export function wetTileTex() {
-  return signTex((g, w, h) => {
-    g.fillStyle = '#101218';
-    g.fillRect(0, 0, w, h);
-    const cell = 64;
-    for (let y = 0; y < h; y += cell) {
-      for (let x = 0; x < w; x += cell) {
-        const shade = ((x * 7 + y * 13) % 19) / 19;
-        g.fillStyle = `rgba(38, 44, 58, ${0.12 + shade * 0.14})`;
-        g.fillRect(x + 2, y + 2, cell - 4, cell - 4);
-      }
-    }
-    const cyan = g.createRadialGradient(w * 0.25, h * 0.45, 20, w * 0.25, h * 0.45, w * 0.36);
-    cyan.addColorStop(0, 'rgba(72, 198, 232, 0.24)');
-    cyan.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    g.fillStyle = cyan; g.fillRect(0, 0, w, h);
-    const warm = g.createRadialGradient(w * 0.72, h * 0.58, 15, w * 0.72, h * 0.58, w * 0.3);
-    warm.addColorStop(0, 'rgba(255, 146, 72, 0.18)');
-    warm.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    g.fillStyle = warm; g.fillRect(0, 0, w, h);
-  }, 1024, 1024);
-}
-
-// Moody obsidian matte cardstock texture for darkroom & dressing room walls
+// Moody obsidian matte cardstock texture for darkroom & gallery floors/walls
 export function darkWallTex() {
   return signTex((g, w, h) => {
     g.fillStyle = '#09080c';
@@ -113,7 +206,7 @@ uniform mat4 modelMatrix,viewMatrix,projectionMatrix;
 out vec3 vW,vN,vL; out vec2 vUv;
 void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=normalize(mat3(modelMatrix)*normal); vL=position; vUv=uv; gl_Position=projectionMatrix*viewMatrix*w; }`;
 
-// Route A double-sided paper-craft cutout standee: linearised sRGB texture + subtle paper fibre + dark cut edge
+// Route A double-sided paper-craft cutout standee
 export function noirStandee(W, key, { h = 1.75, aspect = 0.5, yOffset = 0, trans = 0.14, backDark = 0.24, selfLit = 0.34, shadow = false } = {}) {
   const w = h * aspect;
   const geo = new THREE.PlaneGeometry(w, h);
@@ -149,18 +242,15 @@ export function noirStandee(W, key, { h = 1.75, aspect = 0.5, yOffset = 0, trans
 // Reusable 2-meter black-windbreaker mascot cutout with independent 15°-tilting vintage baseball head
 export function makeMascot(W, { scale = 1, glowRed = true, shadow = false } = {}) {
   const grp = new THREE.Group();
-
   const bodyCard = noirStandee(W, 'cast_mascot_body', {
     h: 1.62, aspect: CAST.cast_mascot_body || 0.5033, backDark: 0.22, selfLit: 0.32, shadow,
   });
   grp.add(bodyCard.group);
 
-  // Arm pivot placeholders for subtle choreographed movement
   const leftArm = new THREE.Group(); leftArm.position.set(-0.36, 1.38, 0.02);
   const rightArm = new THREE.Group(); rightArm.position.set(0.36, 1.38, 0.02);
   grp.add(leftArm, rightArm);
 
-  // Independent head pivot right on the black turtleneck collar
   const headGrp = new THREE.Group();
   headGrp.position.set(0, 1.56, 0.03);
   const headCard = noirStandee(W, 'cast_mascot_head', {
@@ -168,7 +258,6 @@ export function makeMascot(W, { scale = 1, glowRed = true, shadow = false } = {}
   });
   headGrp.add(headCard.group);
 
-  // Subtle pulsing crimson lens pinpoint inside honeycomb mouth mesh
   const redDot = new THREE.Mesh(
     new THREE.SphereGeometry(0.018, 10, 10),
     new THREE.MeshBasicMaterial({ color: glowRed ? '#ff3628' : '#111111' })
@@ -192,16 +281,8 @@ export function makeSilhouette(W, { height = 1.65, kneeTape = false, telephoto =
     key = 'cast_kda_cam';
     aspect = CAST.cast_kda_cam || 0.4167;
   }
-  const card = noirStandee(W, key, { h: height, aspect, backDark: 0.22, selfLit: 0.36, shadow });
-  return card.group;
-}
-
-// Reusable coffee-stained handmade cheer doll cutout (missing #23 magnetic badge on chest)
-export function makeDoll(W, { scale = 1 } = {}) {
-  const card = noirStandee(W, 'prop_doll', {
-    h: 0.42 * scale, aspect: CAST.prop_doll || 0.5118, backDark: 0.35, selfLit: 0.38,
-  });
-  return card.group;
+  const c = noirStandee(W, key, { h: height, aspect, backDark: 0.22, selfLit: 0.36, shadow });
+  return c.group;
 }
 
 // Reusable cinema camera rig on tripod (FX3 / ZV-E1)
@@ -248,46 +329,4 @@ export function makeCinemaCam(W, { label = 'A 機 FX3', color = '#d64136', coneL
 
   grp.add(head);
   return { group: grp, head, cone };
-}
-
-// Reusable #23 rhinestone magnetic badge + reverse micro-tracker disc
-export function makePin23(W, { scale = 1 } = {}) {
-  const grp = new THREE.Group();
-  const frontTex = signTex((g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    const cx = w / 2, cy = h / 2;
-    const grd = g.createRadialGradient(cx - 80, cy - 80, 40, cx, cy, 460);
-    grd.addColorStop(0, '#fff2cf');
-    grd.addColorStop(0.4, '#e69d52');
-    grd.addColorStop(0.85, '#b84226');
-    grd.addColorStop(1, '#58160d');
-    g.fillStyle = grd;
-    g.beginPath(); g.arc(cx, cy, 460, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#fff5dc'; g.lineWidth = 22; g.stroke();
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2;
-      g.fillStyle = i % 2 === 0 ? '#ffffff' : '#ffe3a8';
-      g.beginPath(); g.arc(cx + Math.cos(a) * 412, cy + Math.sin(a) * 412, 16, 0, Math.PI * 2); g.fill();
-    }
-    g.fillStyle = '#140b0a';
-    g.font = '900 320px "NotoSerifTC", serif';
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('#23', cx, cy + 16);
-  }, 1024, 1024);
-
-  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.06, 36), paperMat(W, { color: '#d8b068', gold: 0.8, solid: true }));
-  rim.rotation.x = Math.PI / 2;
-  const face = new THREE.Mesh(new THREE.CircleGeometry(0.49, 36), new THREE.MeshBasicMaterial({ map: frontTex, transparent: true }));
-  face.position.z = 0.032;
-  const backPlate = new THREE.Mesh(new THREE.CircleGeometry(0.49, 36), paperMat(W, { color: '#2b2930', solid: true }));
-  backPlate.rotation.y = Math.PI; backPlate.position.z = -0.032;
-
-  const tracker = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.05, 28), paperMat(W, { color: '#f0ece4', color2: '#d8d2c6', solid: true }));
-  tracker.rotation.x = Math.PI / 2; tracker.position.set(0, -0.04, -0.055);
-  const led = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 10), new THREE.MeshBasicMaterial({ color: '#ff2b1f' }));
-  led.position.set(0, 0.05, -0.085);
-
-  grp.add(rim, face, backPlate, tracker, led);
-  grp.scale.setScalar(scale);
-  return { group: grp, led };
 }

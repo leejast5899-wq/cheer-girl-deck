@@ -1,5 +1,6 @@
 fonts-src/
 art-src/route-a/
+art-src/keynote/
 deck/build/
 deck-dev-*
 node_modules/

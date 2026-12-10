@@ -1,4 +1,4 @@
-// 終章 — 《樂天，女孩》製作藍圖：key art 慢推、六大核心檔案地圖與開機就緒收尾
+// 終章 — 《樂天，女孩》製作簡報 3D 動畫版總覽（8 大章節地圖・導演翁宣叡／製片徐子薇）
 import * as THREE from 'three';
 import { E, clamp } from '@engine/scene.js';
 import { byId, SCRIPT } from '../script.js';
@@ -27,28 +27,28 @@ export const finale = {
 
     const ov = st.ov, T = (str, o) => ov.add(ctx.text(str, { shadow: 0, valign: 'middle', order: 5, ...o }));
     const X = 150;
-    const kick = T('終章　·　六大檔案，一張藍圖', { x: X + 86, y: 250, size: 20, weight: 300, color: GOLD, tracking: 0.5 });
+    const kick = T('終章　·　八大章節，一張藍圖', { x: X + 86, y: 250, size: 20, weight: 300, color: GOLD, tracking: 0.5 });
     const kickRule = ov.add(new ctx.Panel({ x: X, y: 250, w: 64, h: 1, color: GOLD, order: 5 }));
     const title = T('樂天，女孩', { x: X - 6, y: 360, size: 124, weight: 900, font: 'serif', color: PAPERC, tracking: 0.06 });
-    const sub = T('CHEER, GIRL — 17 場・零特效純實拍・兩日殺青', { x: X, y: 470, size: 28, weight: 500, font: 'serif', color: CRIMSON, tracking: 0.12 });
-    const credit = T('攝影・燈光設計　李丞凱', { x: X, y: 536, size: 18, weight: 300, color: DIM, tracking: 0.22 });
+    const sub = T('CHEER, GIRL — 導演：翁宣叡 · 製片：徐子薇', { x: X, y: 470, size: 28, weight: 500, font: 'serif', color: CRIMSON, tracking: 0.1 });
+    const credit = T('製作簡報 3D 動畫版（劇本持續深化調整中）', { x: X, y: 536, size: 18, weight: 300, color: DIM, tracking: 0.18 });
 
-    // Six archive sections mapped dynamically in one balanced column on the right
+    // Eight proposal chapters mapped dynamically in one balanced column on the right
     const archiveItems = SCRIPT.filter((q) => q.slide);
-    const LX = 1060, L0 = 260, LG = 96;
+    const LX = 1040, L0 = 215, LG = 76;
     const lessons = archiveItems.map((q, i) => ({
-      no: T(String(i + 1).padStart(2, '0'), { x: LX, y: L0 + i * LG, size: 22, weight: 500, font: 'mono', color: GOLD, tracking: 0.08 }),
-      t: T(q.slide.title, { x: LX + 62, y: L0 + i * LG, size: 32, weight: 600, font: 'serif', color: PAPERC, tracking: 0.04 }),
-      dot: ov.add(new ctx.Panel({ x: LX - 26, y: L0 + i * LG - 2, w: 5, h: 5, r: 2.5, color: CRIMSON, order: 5 })),
+      no: T(String(i + 1).padStart(2, '0'), { x: LX, y: L0 + i * LG, size: 20, weight: 500, font: 'mono', color: GOLD, tracking: 0.08 }),
+      t: T(q.title, { x: LX + 56, y: L0 + i * LG, size: 30, weight: 600, font: 'serif', color: PAPERC, tracking: 0.04 }),
+      dot: ov.add(new ctx.Panel({ x: LX - 24, y: L0 + i * LG - 2, w: 5, h: 5, r: 2.5, color: CRIMSON, order: 5 })),
     }));
     const spineH = LG * Math.max(lessons.length - 1, 1);
-    const spine = ov.add(new ctx.Panel({ x: LX - 24, y: L0, w: 1, h: spineH, color: GOLD, order: 4 }));
+    const spine = ov.add(new ctx.Panel({ x: LX - 22, y: L0, w: 1, h: spineH, color: GOLD, order: 4 }));
 
-    // b1: ready-to-shoot closing callout
+    // b1: closing status
     const rule = ov.add(new ctx.Panel({ x: X, y: 690, w: 560, h: 1, color: GOLD, color2: 'rgba(0,0,0,0)', gradAngle: 0, order: 5 }));
-    const close = T('第九版實拍定本就緒', { x: X, y: 740, size: 28, weight: 500, font: 'serif', color: '#e9e0cc', tracking: 0.12 });
-    const site = T('準備開機', { x: X - 4, y: 832, size: 78, weight: 700, font: 'serif', color: GOLD, tracking: 0.06 });
-    const siteSub = T('Day 1 08:00 臺北體育館・0 VFX・NT$30,000', { x: X, y: 902, size: 18, weight: 300, color: DIM, tracking: 0.24 });
+    const close = T('當渴望被愛變成必須不斷付出', { x: X, y: 740, size: 26, weight: 500, font: 'serif', color: '#e9e0cc', tracking: 0.1 });
+    const site = T('籌備進行式', { x: X - 4, y: 832, size: 74, weight: 700, font: 'serif', color: GOLD, tracking: 0.06 });
+    const siteSub = T('台北體育館 · 《藍色恐懼》×《黑天鵝》 · 五位主演定案', { x: X, y: 902, size: 18, weight: 300, color: DIM, tracking: 0.18 });
 
     const sh = shell(ctx, st, 'finale', { scrimStrength: 0 });
     return {
@@ -63,9 +63,9 @@ export const finale = {
         title.show(s.k(0, 0.4, 2.2, E.lin) * out, { style: 'blur', by: 'glyph', stagger: 0.55 });
         sh1(sub, 1.6, 2.6); credit.alpha = 0.75; sh1(credit, 2.0, 3.0);
         const spk = s.k(0, 1.0, 2.4, E.io2);
-        spine.alpha(0.32 * spk * out); spine.set(LX - 24, L0, 1, spineH * spk);
+        spine.alpha(0.32 * spk * out); spine.set(LX - 22, L0, 1, spineH * spk);
         lessons.forEach((q, i) => {
-          const a = 1.2 + i * 0.35, k = s.k(0, a, a + 0.7, E.lin) * out;
+          const a = 1.2 + i * 0.28, k = s.k(0, a, a + 0.65, E.lin) * out;
           q.no.show(k, { style: 'fade', by: 'line', stagger: 0 });
           q.t.show(k, { style: 'rise', by: 'line', stagger: 0 });
           q.dot.alpha(k);

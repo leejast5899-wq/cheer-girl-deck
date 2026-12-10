@@ -1,16 +1,16 @@
 {
   "name": "cheer-girl",
-  "title": "樂天，女孩：心理驚悚短片企劃與實拍設計",
+  "title": "樂天，女孩：製作簡報 3D 動畫版",
   "lang": "zh-Hant",
   "card": {
-    "kicker": "心理驚悚 × 社會寫實短片企劃",
+    "kicker": "創意提案　CONCEPT · 製作簡報",
     "title": "樂天，女孩",
-    "sub": "CHEER, GIRL — 17 場・零特效純實拍・兩日殺青",
-    "credit": "攝影・燈光設計　李丞凱"
+    "sub": "CHEER, GIRL — 導演：翁宣叡 · 製片：徐子薇",
+    "credit": "當一個人渴望被愛，卻必須不斷付出自己，她還有沒有拒絕的自由？"
   },
   "slide": {
-    "lesson": "檔案 {n}",
-    "footer": "《樂天，女孩》Cheer, Girl　·　第九版實拍定本企劃",
+    "lesson": "章節 {n}",
+    "footer": "《樂天，女孩》製作簡報　·　導演：翁宣叡　製片：徐子薇",
     "refs": "參考對標"
   },
   "lint": {
@@ -43,9 +43,14 @@
     "level": 0.72,
     "stingerLevel": 0.65,
     "loops": {
-      "frame": "arena",
-      "pin": "tension",
-      "practical": "tension",
+      "concept": "arena",
+      "visual": "tension",
+      "camera": "tension",
+      "lighting": "climax",
+      "casting": "arena",
+      "location": "arena",
+      "wardrobe": "tension",
+      "art": "climax",
       "finale": "climax"
     },
     "stingers": {},
