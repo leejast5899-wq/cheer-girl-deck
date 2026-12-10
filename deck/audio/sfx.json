@@ -1,0 +1,46 @@
+{
+  "level": {
+    "amb": 0.16,
+    "sfx": 0.45,
+    "cue": 0.68
+  },
+  "scenes": {
+    "arena": {
+      "amb": "amb-room",
+      "pool": ["sfx-shutter"],
+      "every": [9, 18],
+      "gain": [0.45, 0.75]
+    },
+    "chain": {
+      "amb": "amb-room"
+    },
+    "pin": {
+      "amb": "amb-room",
+      "pool": ["sfx-ping"],
+      "every": [7, 14],
+      "gain": [0.35, 0.65]
+    },
+    "frame": {
+      "amb": "amb-room",
+      "pool": ["sfx-shutter"],
+      "every": [10, 18],
+      "gain": [0.4, 0.7]
+    },
+    "practical": {
+      "amb": "amb-room"
+    },
+    "mirror": {
+      "amb": "amb-room",
+      "ambGain": 1.25
+    },
+    "finale": {
+      "amb": "amb-room"
+    }
+  },
+  "cues": {
+    "arena:1": "sfx-shutter",
+    "pin:0": "sfx-ping",
+    "mirror:0": "sfx-lock",
+    "mirror:2": "sfx-shutter"
+  }
+}
