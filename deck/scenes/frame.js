@@ -58,6 +58,26 @@ export const frame = {
     frameGrp.add(badge);
     scene.add(frameGrp);
 
+    // Real 2F Taipei Gym red-door corridor scouting backdrop framed behind the 1.50:1 reticle (DSC09191)
+    const corridorBack = new THREE.Mesh(
+      new THREE.PlaneGeometry(8.8, 4.95),
+      new THREE.MeshBasicMaterial({ map: ctx.tex('scout_corridor'), transparent: true, opacity: 0.85 })
+    );
+    corridorBack.position.set(0, 2.1, -3.9);
+    scene.add(corridorBack);
+
+    // Director's field monitor (Hollyland Mars M1) displaying real Taipei Gym CCTV wall feed (DSC09187)
+    const monGrp = new THREE.Group();
+    monGrp.position.set(-1.35, 1.02, 2.35);
+    monGrp.rotation.y = 0.42;
+    const monBody = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.42, 0.04), fMat);
+    const monScr = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.35), new THREE.MeshBasicMaterial({ map: ctx.tex('cctv_wall') }));
+    monScr.position.z = 0.023;
+    const monPole = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 1.02, 8), fMat);
+    monPole.position.y = -0.51;
+    monGrp.add(monBody, monScr, monPole);
+    scene.add(monGrp);
+
     // A-cam FX3 (warm crimson cone) & B-cam ZV-E1 (6500K cold cyan cone)
     const camA = makeCinemaCam(W, { label: 'A 機 FX3 · 1/8 黑柔焦', color: '#e0503c', coneLen: 4.5 });
     camA.group.position.set(-2.4, 0, 2.9);

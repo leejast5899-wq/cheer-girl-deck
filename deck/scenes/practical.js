@@ -64,6 +64,19 @@ export const practical = {
     railSign.position.set(0, 2.35, -0.8);
     scene.add(railSign);
 
+    // Real scouting location reference lightboxes flanking the shooting board (Day 1 Arena / Day 2 Studio)
+    const locFrameM = paperMat(W, { color: '#1b171c', solid: true, rim: 0.4 });
+    for (const [texKey, lx, ry] of [['scout_arena', -3.65, 0.22], ['scout_studio', 3.65, -0.22]]) {
+      const grp = new THREE.Group();
+      grp.position.set(lx, 2.25, -0.55);
+      grp.rotation.y = ry;
+      const box = new THREE.Mesh(new THREE.BoxGeometry(2.18, 1.28, 0.06), locFrameM);
+      const pic = new THREE.Mesh(new THREE.PlaneGeometry(2.08, 1.18), new THREE.MeshBasicMaterial({ map: ctx.tex(texKey) }));
+      pic.position.z = 0.035;
+      grp.add(box, pic);
+      scene.add(grp);
+    }
+
     // Practical Prop 1: Pre-cracked white lens hood on left
     const hoodGrp = new THREE.Group();
     hoodGrp.position.set(-1.85, 1.15, 0.25);
@@ -77,20 +90,13 @@ export const practical = {
     hoodGrp.add(hood, crack);
     scene.add(hoodGrp);
 
-    // Practical Prop 2: Pre-recorded Lightroom laptop (50% brightness, zero green screen)
+    // Practical Prop 2: Pre-recorded CCTV / Lightroom monitor (real DSC09187 CCTV wall, zero green screen)
     const lapGrp = new THREE.Group();
     lapGrp.position.set(-0.4, 1.0, 0.1);
     const lapBase = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.03, 0.65), paperMat(W, { color: '#2b2d34', solid: true }));
-    const scrTex = signTex((g, w, h) => {
-      g.fillStyle = '#14151a'; g.fillRect(0, 0, w, h);
-      g.fillStyle = '#24262e'; g.fillRect(0, 0, 140, h); g.fillRect(w - 170, 0, 170, h);
-      g.fillStyle = '#382a22'; g.fillRect(160, 40, w - 350, h - 80);
-      g.fillStyle = '#ff7248'; g.font = '700 40px "JetBrainsMono", monospace'; g.textAlign = 'center';
-      g.fillText('RAW_TRUTH.mp4 (預錄直拍)', w / 2, h / 2);
-    }, 1024, 640);
     const lapScr = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.6, 0.025), paperMat(W, { color: '#1b1c22', solid: true }));
     lapScr.position.set(0, 0.3, -0.32); lapScr.rotation.x = -0.18;
-    const scrFace = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.54), new THREE.MeshBasicMaterial({ map: scrTex }));
+    const scrFace = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.54), new THREE.MeshBasicMaterial({ map: ctx.tex('cctv_wall') }));
     scrFace.position.set(0, 0.3, -0.305); scrFace.rotation.x = -0.18;
     lapGrp.add(lapBase, lapScr, scrFace);
     scene.add(lapGrp);
@@ -104,25 +110,15 @@ export const practical = {
     phone.rotation.y = 0.25;
     scene.add(phone);
 
-    // Practical Prop 4: Real 4x6 honeycomb-mesh printed photo
-    const photoTex = signTex((g, w, h) => {
-      g.fillStyle = '#e8dfd0'; g.fillRect(0, 0, w, h);
-      g.fillStyle = '#121014'; g.fillRect(36, 36, w - 72, h - 72);
-      g.strokeStyle = 'rgba(210,190,170,0.42)'; g.lineWidth = 5;
-      for (let x = 40; x < w - 40; x += 48) {
-        g.beginPath(); g.moveTo(x, 40); g.lineTo(x, h - 40); g.stroke();
-      }
-      for (let y = 40; y < h - 40; y += 48) {
-        g.beginPath(); g.moveTo(40, y); g.lineTo(w - 40, y); g.stroke();
-      }
-      g.fillStyle = '#ff3b2f'; g.font = '700 44px "NotoSansTC", sans-serif'; g.textAlign = 'center';
-      g.fillText('4x6 頭套網孔實拍相紙', w / 2, h - 84);
-    }, 640, 440);
-    const photo = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.46), new THREE.MeshBasicMaterial({ map: photoTex }));
-    photo.rotation.x = -Math.PI / 2;
-    photo.rotation.z = -0.18;
-    photo.position.set(1.65, 1.005, 0.22);
-    scene.add(photo);
+    // Practical Prop 4: Real 4x6 honeycomb-mesh printed stealth photos
+    const photoMat = new THREE.MeshBasicMaterial({ map: ctx.tex('photo_honeycomb') });
+    for (const [px, py, pz, rz] of [[1.65, 1.005, 0.22, -0.18], [1.92, 1.008, 0.34, 0.16]]) {
+      const photo = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.46), photoMat);
+      photo.rotation.x = -Math.PI / 2;
+      photo.rotation.z = rz;
+      photo.position.set(px, py, pz);
+      scene.add(photo);
+    }
 
     // Holographic spec slate: 674 字 / 0 VFX / NT$30,000 (beat 2)
     const specTex = signTex((g, w, h) => {

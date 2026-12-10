@@ -1,6 +1,8 @@
-// Shared 3D props & mipmapped 1024^2 CanvasTexture builders for 《樂天，女孩》 (Cheer, Girl).
+// Shared 3D props, noir cinema cutout standees & mipmapped 1024^2 CanvasTexture builders for 《樂天，女孩》 (Cheer, Girl).
 import * as THREE from 'three';
-import { paperMat } from './paper.js';
+import { NOISE } from '@engine/engine/glsl.js';
+import { P3 } from './kit.js';
+import { paperMat, PAPER_GLSL, assetTex, blob } from './paper.js';
 
 // High-DPI mipmapped canvas texture painted cleanly onto 3D props
 export function signTex(drawFn, w = 1024, h = 1024) {
@@ -15,103 +17,75 @@ export function signTex(drawFn, w = 1024, h = 1024) {
   return tex;
 }
 
-// Reusable 2-meter black-windbreaker mascot with oversized rigid grinning head (K 大 / original mascot)
+const STANDEE_VERT = `${P3}
+in vec3 position,normal; in vec2 uv;
+uniform mat4 modelMatrix,viewMatrix,projectionMatrix;
+out vec3 vW,vN,vL; out vec2 vUv;
+void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=normalize(mat3(modelMatrix)*normal); vL=position; vUv=uv; gl_Position=projectionMatrix*viewMatrix*w; }`;
+
+// Noir cinema double-sided paper cutout standee: receives 3D lighting & fog, dark cut edge, dark-lit back side.
+export function noirStandee(W, key, { h = 1.75, aspect = 0.5, yOffset = 0, trans = 0.14, backDark = 0.24, selfLit = 0.26, shadow = false } = {}) {
+  const w = h * aspect;
+  const geo = new THREE.PlaneGeometry(w, h);
+  geo.translate(0, h / 2 + yOffset, 0);
+  const tex = assetTex(key);
+  const u = { ...W.U, uTex: { value: tex }, uTrans: { value: trans }, uBackDark: { value: backDark }, uSelfLit: { value: selfLit } };
+  const frag = (back) => `${P3} in vec3 vW,vN,vL; in vec2 vUv; out vec4 o; ${NOISE} ${PAPER_GLSL}
+    uniform sampler2D uTex; uniform float uTrans,uBackDark,uSelfLit;
+    void main(){
+      vec2 uv=vec2(${back ? '1.-vUv.x' : 'vUv.x'}, vUv.y);
+      vec4 t=texture(uTex,uv);
+      if(t.a<.42) discard;
+      float rim=smoothstep(.42,.9,t.a);
+      vec3 base=pow(t.rgb,vec3(2.2));
+      vec3 alb=${back ? 'base*uBackDark' : 'base'};
+      alb*=1.+(fiber(vL.xy*.8)-.5)*.08;
+      alb=mix(vec3(.12,.09,.10),alb,rim);
+      vec3 c=paperShade(alb,normalize(vN),vW,uTrans)+alb*uSelfLit;
+      o=vec4(fogit(c,vW),1.);
+    }`;
+  const mk = (back) => new THREE.RawShaderMaterial({
+    glslVersion: THREE.GLSL3, uniforms: u, side: back ? THREE.BackSide : THREE.FrontSide,
+    vertexShader: STANDEE_VERT, fragmentShader: frag(back),
+  });
+  const G = new THREE.Group();
+  const front = new THREE.Mesh(geo, mk(false));
+  const back = new THREE.Mesh(geo, mk(true));
+  G.add(front, back);
+  if (shadow) G.add(blob(w * 0.52, 0.5));
+  return { group: G, front, back, w, h };
+}
+
+// Reusable 2-meter black-windbreaker mascot cutout with independent tilting rigid grinning head
 export function makeMascot(W, { scale = 1, glowRed = true } = {}) {
   const grp = new THREE.Group();
-  const coat = paperMat(W, { color: '#141318', color2: '#1e1c24', solid: true, mottle: 2.5, rim: 0.45 });
-  const glove = paperMat(W, { color: '#0c0b0e', color2: '#16151a', solid: true, rim: 0.35 });
-  const mask = paperMat(W, { color: '#dcd2c0', color2: '#c5b8a2', solid: true, mottle: 3.5, rim: 0.55 });
-  const earC = paperMat(W, { color: '#c44628', color2: '#9a301a', solid: true, rim: 0.4 });
-  const meshM = paperMat(W, { color: '#0a090c', solid: true });
 
-  // Heavy cylindrical stance legs (cement-pillar posture)
-  for (const sx of [-0.18, 0.18]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.85, 12), coat);
-    leg.position.set(sx, 0.425, 0);
-    grp.add(leg);
-  }
-  // Wide oversized black windbreaker torso
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.46, 0.96, 16), coat);
-  torso.position.set(0, 1.24, 0);
-  grp.add(torso);
-  // Broad shoulder mantle
-  const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), coat);
-  shoulders.scale.set(1.22, 0.55, 0.85);
-  shoulders.position.set(0, 1.66, 0);
-  grp.add(shoulders);
+  // Heavy cement-pillar black windbreaker body cutout
+  const bodyCard = noirStandee(W, 'cast_mascot_body', { h: 1.82, aspect: 840 / 1280, backDark: 0.22, selfLit: 0.24 });
+  grp.add(bodyCard.group);
 
-  // Arms (left & right groups for slight posing)
-  const leftArm = new THREE.Group(); leftArm.position.set(-0.46, 1.62, 0);
-  const rightArm = new THREE.Group(); rightArm.position.set(0.46, 1.62, 0);
-  for (const [ag, dir] of [[leftArm, -1], [rightArm, 1]]) {
-    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.72, 12), coat);
-    sleeve.position.set(dir * 0.04, -0.34, 0.03);
-    sleeve.rotation.z = dir * 0.12;
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), glove);
-    hand.position.set(dir * 0.08, -0.72, 0.05);
-    ag.add(sleeve, hand);
-    grp.add(ag);
-  }
+  // Articulated arm pivots (subtle shoulder-adjusting motion in frame.js)
+  const leftArm = new THREE.Group(); leftArm.position.set(-0.46, 1.55, 0.02);
+  const rightArm = new THREE.Group(); rightArm.position.set(0.46, 1.55, 0.02);
+  const gloveM = paperMat(W, { color: '#0c0b0f', color2: '#1a1820', solid: true, rim: 0.35 });
+  const rGlove = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), gloveM);
+  rGlove.position.set(0.05, -0.52, 0.04);
+  rGlove.visible = false; // stays hidden until arm animates
+  rightArm.add(rGlove);
+  grp.add(leftArm, rightArm);
 
-  // Head pivot (can tilt 15 deg independently!)
+  // Independent head pivot (can tilt 15° silently in arena / frame / pin / mirror)
   const headGrp = new THREE.Group();
-  headGrp.position.set(0, 2.02, 0.02);
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.36, 22, 18), mask);
-  skull.scale.set(1.06, 0.96, 0.98);
-  headGrp.add(skull);
+  headGrp.position.set(0, 1.98, 0.04);
+  const headCard = noirStandee(W, 'cast_mascot_head', { h: 0.86, aspect: 1.0, yOffset: -0.43, backDark: 0.16, selfLit: 0.28 });
+  headGrp.add(headCard.group);
 
-  // Stylized mascot ears
-  for (const sx of [-0.28, 0.28]) {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 12), earC);
-    ear.position.set(sx, 0.27, -0.02);
-    headGrp.add(ear);
-  }
-
-  // Painted eerie rigid smile & dark eyes on front faceplate
-  const faceTex = signTex((g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    // Rigid happy eyes (curved arcs)
-    g.strokeStyle = '#141216';
-    g.lineWidth = 28;
-    g.lineCap = 'round';
-    for (const ex of [320, 704]) {
-      g.beginPath(); g.arc(ex, 400, 78, Math.PI * 1.15, Math.PI * 1.85); g.stroke();
-    }
-    // Rosy cheer cheeks
-    g.fillStyle = 'rgba(210, 72, 54, 0.42)';
-    g.beginPath(); g.ellipse(240, 505, 65, 40, 0, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.ellipse(784, 505, 65, 40, 0, 0, Math.PI * 2); g.fill();
-    // Wide grinning mouth mesh slit (dark honeycomb interior)
-    g.fillStyle = '#070609';
-    g.beginPath();
-    g.arc(512, 520, 240, 0.14 * Math.PI, 0.86 * Math.PI);
-    g.quadraticCurveTo(512, 600, 512 + 240 * Math.cos(0.14 * Math.PI), 520 + 240 * Math.sin(0.14 * Math.PI));
-    g.fill();
-    g.strokeStyle = '#261c1a'; g.lineWidth = 10; g.stroke();
-    // Subtle honeycomb lines inside mouth
-    g.strokeStyle = 'rgba(95, 85, 85, 0.28)'; g.lineWidth = 3;
-    for (let x = 280; x <= 740; x += 22) {
-      g.beginPath(); g.moveTo(x, 540); g.lineTo(x, 760); g.stroke();
-    }
-    for (let y = 555; y <= 750; y += 22) {
-      g.beginPath(); g.moveTo(280, y); g.lineTo(740, y); g.stroke();
-    }
-  }, 1024, 1024);
-
-  const facePatch = new THREE.Mesh(
-    new THREE.SphereGeometry(0.368, 22, 18, -Math.PI * 0.38, Math.PI * 0.76, Math.PI * 0.18, Math.PI * 0.64),
-    new THREE.MeshBasicMaterial({ map: faceTex, transparent: true, depthWrite: false })
-  );
-  facePatch.scale.set(1.06, 0.96, 0.98);
-  facePatch.rotation.y = Math.PI * 0.5; // face +Z
-  headGrp.add(facePatch);
-
-  // Subtle crimson lens/glasses glint inside mouth mesh
+  // Subtle crimson lens/glasses pinpoint glow inside dark honeycomb mouth mesh
   const redDot = new THREE.Mesh(
-    new THREE.SphereGeometry(0.022, 8, 8),
+    new THREE.SphereGeometry(0.022, 10, 10),
     new THREE.MeshBasicMaterial({ color: glowRed ? '#ff3628' : '#111111' })
   );
-  redDot.position.set(0.02, -0.06, 0.355);
+  redDot.position.set(0.006, -0.10, 0.025);
   headGrp.add(redDot);
 
   grp.add(headGrp);
@@ -119,51 +93,25 @@ export function makeMascot(W, { scale = 1, glowRed = true } = {}) {
   return { group: grp, head: headGrp, leftArm, rightArm, redDot };
 }
 
-// Reusable stylized human silhouette (Coco / K 大)
-export function makeSilhouette(W, { color = '#1c1922', accent = '#d9542b', height = 1.65, kneeTape = false, telephoto = false } = {}) {
-  const grp = new THREE.Group();
-  const bodyM = paperMat(W, { color, color2: '#121016', solid: true, rim: 0.5 });
-  const skinM = paperMat(W, { color: '#d8beaa', color2: '#bfa28d', solid: true, rim: 0.3 });
-  const accM = paperMat(W, { color: accent, color2: '#a8341c', solid: true, rim: 0.45 });
-  const sc = height / 1.65;
+// Reusable illustrated noir character standee (Coco / K 大 with 400mm cannon / K 大 stalking)
+export function makeSilhouette(W, { color = '#1c1922', accent = '#d9542b', height = 1.65, kneeTape = false, telephoto = false, role = null } = {}) {
+  let key = 'cast_kda';
+  let aspect = 640 / 1280;
+  if (role === 'coco' || kneeTape || (!telephoto && height < 1.68)) {
+    key = 'cast_coco';
+    aspect = 640 / 1280;
+  } else if (role === 'kda_cam' || telephoto) {
+    key = 'cast_kda_cam';
+    aspect = 768 / 1280;
+  }
+  const card = noirStandee(W, key, { h: height, aspect, backDark: 0.22, selfLit: 0.28 });
+  return card.group;
+}
 
-  for (const sx of [-0.1, 0.1]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.78, 10), kneeTape ? skinM : bodyM);
-    leg.position.set(sx, 0.39, 0);
-    grp.add(leg);
-  }
-  if (kneeTape) {
-    // Signature beige kinesiology tape on right knee
-    const tape = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.11, 10), paperMat(W, { color: '#e2b896', solid: true }));
-    tape.position.set(0.1, 0.43, 0);
-    grp.add(tape);
-    const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.36, 14), accM);
-    skirt.position.set(0, 0.86, 0);
-    grp.add(skirt);
-  }
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.52, 12), kneeTape ? accM : bodyM);
-  torso.position.set(0, 1.15, 0);
-  grp.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 12), kneeTape ? skinM : bodyM);
-  head.position.set(0, 1.53, 0);
-  grp.add(head);
-
-  if (telephoto) {
-    // 400mm white telephoto cannon lens + camera body + red tally dot
-    const camB = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.13, 0.12), paperMat(W, { color: '#18181c', solid: true }));
-    camB.position.set(0.04, 1.44, 0.16);
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.052, 0.56, 14), paperMat(W, { color: '#ece9e1', color2: '#d5d0c4', solid: true, rim: 0.35 }));
-    barrel.rotation.x = Math.PI / 2;
-    barrel.position.set(0.04, 1.44, 0.46);
-    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.071, 0.071, 0.024, 14), new THREE.MeshBasicMaterial({ color: '#d63226' }));
-    ring.rotation.x = Math.PI / 2;
-    ring.position.set(0.04, 1.44, 0.64);
-    const glass = new THREE.Mesh(new THREE.CircleGeometry(0.06, 14), new THREE.MeshBasicMaterial({ color: '#4588a8' }));
-    glass.position.set(0.04, 1.44, 0.742);
-    grp.add(camB, barrel, ring, glass);
-  }
-  grp.scale.setScalar(sc);
-  return grp;
+// Reusable coffee-stained handmade cheer doll cutout (missing #23 magnetic badge on chest)
+export function makeDoll(W, { scale = 1 } = {}) {
+  const card = noirStandee(W, 'prop_doll', { h: 0.42 * scale, aspect: 640 / 854, backDark: 0.35, selfLit: 0.30 });
+  return card.group;
 }
 
 // Reusable cinema camera rig on tripod (FX3 / ZV-E1)

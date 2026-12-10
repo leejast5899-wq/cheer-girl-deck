@@ -5,7 +5,7 @@ import { byId } from '../script.js';
 import { shell } from './lib/shell.js';
 import { rig } from './lib/kit.js';
 import { paperWorld, paperMat, backdrop } from './lib/paper.js';
-import { makeMascot, makeSilhouette, signTex } from './lib/noir.js';
+import { makeMascot, makeSilhouette, makeDoll } from './lib/noir.js';
 
 const S = byId('mirror');
 
@@ -42,7 +42,7 @@ export const mirror = {
 
     const mirrorGlass = new THREE.Mesh(
       new THREE.CircleGeometry(0.56, 36),
-      new THREE.MeshBasicMaterial({ color: '#16171d' })
+      new THREE.MeshBasicMaterial({ map: ctx.tex('mirror_reflection') })
     );
     mirrorGlass.position.set(0, 1.56, -2.14);
     scene.add(mirrorGlass);
@@ -53,6 +53,15 @@ export const mirror = {
     );
     ringLight.position.set(0, 1.56, -2.12);
     scene.add(ringLight);
+    // 16 discrete glowing vanity ring bulbs
+    const bulbGeo = new THREE.SphereGeometry(0.026, 8, 8);
+    const bulbMat = new THREE.MeshBasicMaterial({ color: '#ffebd0' });
+    for (let i = 0; i < 16; i++) {
+      const ang = (i / 16) * Math.PI * 2;
+      const b = new THREE.Mesh(bulbGeo, bulbMat);
+      b.position.set(Math.cos(ang) * 0.58, 1.56 + Math.sin(ang) * 0.58, -2.09);
+      scene.add(b);
+    }
 
     const mcStrip = new THREE.Mesh(
       new THREE.BoxGeometry(0.95, 0.03, 0.05),
@@ -61,7 +70,7 @@ export const mirror = {
     mcStrip.position.set(0, 0.84, -1.96);
     scene.add(mcStrip);
 
-    // Desktop crime evidence: white towel, honeycomb 4x6 photo prints, coffee-stained doll (missing #23 pin)
+    // Desktop crime evidence: white towel, fanned real 4x6 honeycomb stealth prints, coffee-stained doll (missing #23 pin)
     const towel = new THREE.Mesh(
       new THREE.BoxGeometry(0.45, 0.035, 0.34),
       paperMat(W, { color: '#dbd6cd', color2: '#c5bfb4', solid: true })
@@ -70,25 +79,22 @@ export const mirror = {
     towel.rotation.y = 0.18;
     scene.add(towel);
 
-    const photoTex = signTex((g, w, h) => {
-      g.fillStyle = '#ded5c8'; g.fillRect(0, 0, w, h);
-      g.fillStyle = '#0c0b0e'; g.fillRect(18, 18, w - 36, h - 36);
-      g.strokeStyle = 'rgba(205,190,175,0.45)'; g.lineWidth = 4;
-      for (let x = 20; x < w - 20; x += 28) { g.beginPath(); g.moveTo(x, 20); g.lineTo(x, h - 20); g.stroke(); }
-      for (let y = 20; y < h - 20; y += 28) { g.beginPath(); g.moveTo(20, y); g.lineTo(w - 20, y); g.stroke(); }
-    }, 256, 180);
-    const photo = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.22), new THREE.MeshBasicMaterial({ map: photoTex }));
-    photo.rotation.x = -Math.PI / 2; photo.rotation.z = -0.25;
-    photo.position.set(0.05, 0.825, -1.65);
-    scene.add(photo);
+    const photoMat = new THREE.MeshBasicMaterial({ map: ctx.tex('photo_honeycomb') });
+    for (const [px, py, pz, rz] of [
+      [0.05, 0.825, -1.65, -0.25],
+      [0.24, 0.828, -1.62, 0.14],
+      [-0.14, 0.827, -1.58, -0.52],
+    ]) {
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.22), photoMat);
+      p.rotation.x = -Math.PI / 2; p.rotation.z = rz;
+      p.position.set(px, py, pz);
+      scene.add(p);
+    }
 
-    // Coffee-stained doll seated on the prints (no #23 badge on chest!)
-    const dollGrp = new THREE.Group();
-    dollGrp.position.set(0.05, 0.84, -1.72);
-    const dollBodyM = paperMat(W, { color: '#b89472', color2: '#6b472d', solid: true, mottle: 5 });
-    const dTorso = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), dollBodyM); dTorso.position.y = 0.12;
-    const dHead = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 12), dollBodyM); dHead.position.y = 0.28;
-    dollGrp.add(dTorso, dHead);
+    // Coffee-stained handmade doll cutout seated on the stealth prints (missing #23 badge on chest)
+    const dollGrp = makeDoll(W, { scale: 1.08 });
+    dollGrp.position.set(0.05, 0.825, -1.72);
+    dollGrp.rotation.y = 0.15;
     scene.add(dollGrp);
 
     // Coco seated at vanity (A-cam 30 deg angle behind her shoulder)

@@ -72,6 +72,20 @@ export const arena = {
     barrier.position.set(0, 0.48, -1.55);
     scene.add(barrier);
 
+    // Real Taipei Gymnasium Section D scouting lightbox rising behind upper bleachers (DSC09155)
+    const arenaPhotoMat = new THREE.MeshBasicMaterial({ map: ctx.tex('scout_arena'), transparent: true, opacity: 0.72 });
+    const arenaBackdrop = new THREE.Mesh(new THREE.PlaneGeometry(32, 18), arenaPhotoMat);
+    arenaBackdrop.position.set(0, 6.8, -16.8);
+    scene.add(arenaBackdrop);
+
+    // Overhead gymnasium fluorescent light strips casting stark cold-white bands
+    const stripMat = new THREE.MeshBasicMaterial({ color: '#e8eff8' });
+    for (const sx of [-7.5, -2.5, 2.5, 7.5]) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 0.24), stripMat);
+      strip.position.set(sx, 8.6, -2.5);
+      scene.add(strip);
+    }
+
     // K 大 seated dead-center in empty orange-red Section D with 400mm white telephoto cannon
     const kDa = makeSilhouette(W, { color: '#141218', accent: '#c83e2b', height: 1.72, telephoto: true });
     kDa.position.set(0, 3.05, -7.6);

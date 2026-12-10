@@ -5,7 +5,7 @@ import { byId } from '../script.js';
 import { shell } from './lib/shell.js';
 import { rig } from './lib/kit.js';
 import { paperWorld, paperMat, backdrop, blob } from './lib/paper.js';
-import { makePin23, makeSilhouette, makeMascot } from './lib/noir.js';
+import { makePin23, makeSilhouette, makeMascot, makeDoll } from './lib/noir.js';
 
 const S = byId('pin');
 
@@ -70,6 +70,11 @@ export const pin = {
     cup.position.set(-1.26, 0.98, -0.32);
     cup.rotation.z = -0.75;
     scene.add(cup);
+    // Coffee-stained handmade doll sticking crookedly out of the soaked trash paper bag
+    const binDoll = makeDoll(W, { scale: 0.92 });
+    binDoll.position.set(-1.38, 0.92, -0.34);
+    binDoll.rotation.set(0.12, 0.55, 0.34);
+    scene.add(binDoll);
     const binSh = blob(0.55, 0.6); binSh.position.set(-1.35, 0.01, -0.4); scene.add(binSh);
 
     // Hero floating #23 magnetic rhinestone badge (front) + reverse micro-tracker LED
