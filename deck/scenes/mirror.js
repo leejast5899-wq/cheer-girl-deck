@@ -1,141 +1,151 @@
-// 06 鏡中吞噬 — Route B 深夜無窗休息室 S17 高潮情緒板（實拍暗角密室・環形化妝燈・4x6 網孔相紙・物理吞黑與 12 連拍斷電）
+// 06 鏡中吞噬 — 紅館獨立休息室・S17 深夜 (Route A 暗黑紙藝密室：16 燈泡環形化妝鏡與核准 AI 鏡像倒影、白毛巾／網孔相紙／咖啡漬娃娃、黑風衣偶裝 180° 轉身物理吞黑＋12 連拍)
 import * as THREE from 'three';
-import { E, clamp } from '@engine/scene.js';
+import { stage, E, clamp } from '@engine/scene.js';
 import { byId } from '../script.js';
 import { shell } from './lib/shell.js';
 import { rig } from './lib/kit.js';
-import { createDarkroom, photoPlate, PAL } from './lib/gallery.js';
+import { paperWorld, paperMat, backdrop } from './lib/paper.js';
+import { makeMascot, makeSilhouette, makeDoll, makeDust, darkWallTex } from './lib/noir.js';
 
 const S = byId('mirror');
 
 export const mirror = {
   id: S.id, title: S.title, enterWith: S.enterWith, bed: S.bed, beats: S.beats, notes: S.notes,
   create(ctx) {
-    const { st, scene, cam, W, dust } = createDarkroom(ctx, {
-      fov: 33,
-      top: '#020203', mid: '#060509', bottom: '#0d090b',
-      fog: '#040306', fogDensity: 0.044,
-      lamp: '#ffe4bc', lampI: 2.8, lampP: [0, 2.3, -1.6],
-      dustColor: '#ffe4c4', dustColor2: '#e04234', dustCount: 170,
-      exposure: 0.94, bloom: 0.84, vignette: 0.68, grain: 0.052,
+    const st = stage(ctx, {
+      sky: null, fov: 32, near: 0.04, far: 200,
+      look: { exposure: 0.96, bloom: 0.84, threshold: 0.85, knee: 0.58, contrast: 1.22, saturation: 1.02, vignette: 0.70, grain: 0.052, halation: 0.52 },
     });
-
-    // Centerpiece S17 Hero: Real dark dressing-room / corridor still framed inside an architectural glowing vanity ring light
-    const pClimax = photoPlate(ctx, W, 'still_studio_dark', {
-      w: 4.35, code: 'S17-5 · 30° 化妝鏡一鏡到底', caption: '關死吸頂燈・環形鏡燈＋甘油水霧鏡片',
-      accent: PAL.crimson, reticle: true,
+    const { scene, cam } = st;
+    const W = paperWorld(scene, {
+      key: '#fff0d8', keyDir: [0, 0.35, -1], keyI: 1.35,
+      sky: '#0c121a', ground: '#050406', hemiI: 0.16,
+      fog: '#050408', density: 0.048,
+      lamp: '#ffe8c2', lampI: 3.1, lampR: 3.6, lampP: [0, 1.65, -1.7],
     });
-    pClimax.group.position.set(0, 2.15, -2.55);
-    scene.add(pClimax.group);
+    scene.add(backdrop(W, { top: '#020203', mid: '#050508', bottom: '#08070b', horizon: 0.1 }));
 
-    // Floating physical vanity ring light + 18 glowing warm tungsten bulbs hovering in front of centerpiece
-    const ringGrp = new THREE.Group();
-    ringGrp.position.set(0, 2.22, -1.65);
-    const ringMat = new THREE.MeshBasicMaterial({ color: '#ffecd0', transparent: true, opacity: 0.9 });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.022, 12, 64), ringMat);
-    ringGrp.add(ring);
-    const bulbGeo = new THREE.SphereGeometry(0.032, 10, 10);
-    const bulbMat = new THREE.MeshBasicMaterial({ color: '#fff3de', transparent: true, opacity: 0.95 });
-    for (let i = 0; i < 18; i++) {
-      const ang = (i / 18) * Math.PI * 2;
-      const b = new THREE.Mesh(bulbGeo, bulbMat);
-      b.position.set(Math.cos(ang) * 1.12, Math.sin(ang) * 1.12, 0.02);
-      ringGrp.add(b);
-    }
-    // Cold-white Aputure MC micro strip underneath the ring
-    const mcBar = new THREE.Mesh(
-      new THREE.BoxGeometry(1.3, 0.022, 0.03),
-      new THREE.MeshBasicMaterial({ color: '#78d8f5', transparent: true, opacity: 0.85 })
+    // Pitch-dark windowless 2-ping dressing room shell with matte paper texture
+    const wallTex = darkWallTex();
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshBasicMaterial({ map: wallTex }));
+    floor.rotation.x = -Math.PI / 2;
+    scene.add(floor);
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 4.2), new THREE.MeshBasicMaterial({ map: wallTex }));
+    backWall.position.set(0, 2.0, -2.2);
+    scene.add(backWall);
+
+    // Vanity desk + 16-bulb glowing ring vanity mirror showing approved AI paper-craft mirror reflection
+    const deskM = paperMat(W, { color: '#1b171c', color2: '#110f14', solid: true, gold: 0.2 });
+    const vanity = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.82, 0.72), deskM);
+    vanity.position.set(0, 0.41, -1.82);
+    scene.add(vanity);
+
+    const mirrorGlass = new THREE.Mesh(
+      new THREE.CircleGeometry(0.57, 40),
+      new THREE.MeshBasicMaterial({ map: ctx.tex('mirror_reflection') })
     );
-    mcBar.position.set(0, -1.28, 0.05);
-    ringGrp.add(mcBar);
-    scene.add(ringGrp);
+    mirrorGlass.position.set(0, 1.56, -2.14);
+    scene.add(mirrorGlass);
 
-    // Beat 0 (Left): Desktop evidence cluster — 3 fanned real 4x6 honeycomb stealth prints + darkroom location still
-    const pRoom = photoPlate(ctx, W, 'still_darkroom_a', {
-      w: 3.45, code: 'S17-1 · 防盜鈕咔噠落鎖', caption: '無窗兩坪獨立休息室・桌面罪證齊聚',
-      accent: PAL.amber,
-    });
-    pRoom.group.position.set(-4.3, 2.12, -1.4);
-    pRoom.group.rotation.y = 0.28;
-    scene.add(pRoom.group);
+    const ringLight = new THREE.Mesh(
+      new THREE.TorusGeometry(0.58, 0.026, 12, 48),
+      new THREE.MeshBasicMaterial({ color: '#fff3d6' })
+    );
+    ringLight.position.set(0, 1.56, -2.12);
+    scene.add(ringLight);
 
-    // Three floating 4x6 honeycomb-mesh prints fanned cleanly in front of the left lightbox
-    const prints = [];
-    for (const [px, py, pz, ry, rz] of [
-      [-3.55, 1.32, -0.55, 0.24, -0.10],
-      [-2.85, 1.22, -0.35, 0.16, 0.06],
-      [-4.15, 1.20, -0.45, 0.30, -0.22],
-    ]) {
-      const pr = photoPlate(ctx, W, 'still_honeycomb', {
-        w: 1.25, code: '', caption: '', accent: PAL.crimson, reflect: false, frame: false,
-      });
-      pr.group.position.set(px, py, pz);
-      pr.group.rotation.set(-0.08, ry, rz);
-      scene.add(pr.group);
-      prints.push(pr.group);
+    const bulbGeo = new THREE.SphereGeometry(0.026, 8, 8);
+    const bulbMat = new THREE.MeshBasicMaterial({ color: '#ffebd0' });
+    for (let i = 0; i < 16; i++) {
+      const ang = (i / 16) * Math.PI * 2;
+      const b = new THREE.Mesh(bulbGeo, bulbMat);
+      b.position.set(Math.cos(ang) * 0.58, 1.56 + Math.sin(ang) * 0.58, -2.09);
+      scene.add(b);
     }
 
-    // Beat 2 (Right): Low-light abyssal still + subtle red shutter tally dot (double-ending blackout)
-    const pAbyss = photoPlate(ctx, W, 'still_darkroom_b', {
-      w: 3.45, code: 'S17-6 · 原速語音與 12 連拍', caption: '「嘴角別抖，這樣修起來很假。重拍一張。」',
-      accent: PAL.crimson,
-    });
-    pAbyss.group.position.set(4.3, 2.12, -1.4);
-    pAbyss.group.rotation.y = -0.28;
-    scene.add(pAbyss.group);
+    const mcStrip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.95, 0.028, 0.05),
+      new THREE.MeshBasicMaterial({ color: '#8ad8f0' })
+    );
+    mcStrip.position.set(0, 0.84, -1.96);
+    scene.add(mcStrip);
 
-    // Physical pure-black swallow veil (climaxes at end of Beat 2, cleanly clears on Beat 3 phone recap)
-    const swallowMat = new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0, depthTest: false });
-    const swallowPlane = new THREE.Mesh(new THREE.PlaneGeometry(18, 12), swallowMat);
-    swallowPlane.position.set(0, 2.2, 1.4);
+    // Desktop crime evidence: white towel, fanned real 4x6 honeycomb stealth prints, Route A coffee-stained doll
+    const towel = new THREE.Mesh(
+      new THREE.BoxGeometry(0.45, 0.035, 0.34),
+      paperMat(W, { color: '#dbd6cd', color2: '#c5bfb4', solid: true })
+    );
+    towel.position.set(-0.58, 0.84, -1.68);
+    towel.rotation.y = 0.18;
+    scene.add(towel);
+
+    const photoMat = new THREE.MeshBasicMaterial({ map: ctx.tex('still_honeycomb') });
+    for (const [px, py, pz, rz] of [
+      [0.05, 0.825, -1.65, -0.25],
+      [0.24, 0.828, -1.62, 0.14],
+      [-0.14, 0.827, -1.58, -0.52],
+    ]) {
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.22), photoMat);
+      p.rotation.x = -Math.PI / 2; p.rotation.z = rz;
+      p.position.set(px, py, pz);
+      scene.add(p);
+    }
+
+    const doll = makeDoll(W, { scale: 1.05 });
+    doll.position.set(0.06, 0.84, -1.72);
+    doll.rotation.y = -0.18;
+    scene.add(doll);
+
+    // Coco standing/seated in front of vanity (A-cam 30° angle behind her shoulder)
+    const coco = makeSilhouette(W, { role: 'coco', height: 1.54, kneeTape: true, shadow: true });
+    coco.position.set(-0.34, 0.0, -1.16);
+    coco.rotation.y = Math.PI - 0.16;
+    scene.add(coco);
+
+    // 2m black-windbreaker mascot standing silently at the doorway behind Coco
+    const mascot = makeMascot(W, { scale: 1.0, glowRed: true, shadow: true });
+    mascot.group.position.set(0.45, 0, 1.35);
+    mascot.group.rotation.y = 0; // faces away at first, turns 180° in beat 1
+    scene.add(mascot.group);
+
+    // Climax 12-fps shutter flash & physical swallow blackout (clears cleanly on beat 3 phone recap slide)
+    const swallowMat = new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0 });
+    const swallowPlane = new THREE.Mesh(new THREE.PlaneGeometry(7, 5), swallowMat);
+    swallowPlane.position.set(0, 1.45, -0.25);
     scene.add(swallowPlane);
 
-    // Crisp 12fps shutter flash pulse plane right before blackout
-    const flashMat = new THREE.MeshBasicMaterial({ color: '#fff4e6', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthTest: false });
-    const flashPlane = new THREE.Mesh(new THREE.PlaneGeometry(18, 12), flashMat);
-    flashPlane.position.set(0, 2.2, 1.45);
+    const flashMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0 });
+    const flashPlane = new THREE.Mesh(new THREE.PlaneGeometry(7, 5), flashMat);
+    flashPlane.position.set(0, 1.45, -0.20);
     scene.add(flashPlane);
 
-    const camRig = rig(cam, [
-      // b0: inspect left evidence cluster & fanned 4x6 honeycomb stealth prints
-      { p: [-3.15, 2.02, 3.6], t: [-3.85, 1.88, -1.1], fov: 33 },
-      // b1 HERO: slow, claustrophobic push straight through the glowing vanity ring light
-      { p: [0.0, 2.18, 3.05], t: [0.0, 2.18, -2.55], fov: 30, ease: 2.8 },
-      // b2: creeping push into dark abyss as physical blackness swallows the mirror
-      { p: [2.8, 2.12, 3.4], t: [3.95, 2.10, -1.4], fov: 31, ease: 2.4 },
-      // b3: pull back cleanly into phone recap slide
-      { p: [0.0, 2.35, 7.6], t: [0.0, 2.0, -2.0], fov: 36, ease: 1.6 },
-    ], {
-      drift(s, P) { P.x += Math.sin(s.t * 0.2) * 0.08; },
-    });
+    const dust = makeDust(scene, { color: '#ffecd0', color2: '#8ad8f0', count: 95, box: [8, 4.5, 6] });
 
-    const sh = shell(ctx, st, 'mirror', { scrimStrength: 0.62 });
+    const camRig = rig(cam, [
+      { p: [0.85, 1.38, -0.22], t: [-0.04, 1.12, -1.8], fov: 30 },
+      { p: [0.92, 1.46, -0.15], t: [0.25, 1.55, 0.6], fov: 32, ease: 2.5 },
+      { p: [0.0, 1.48, -0.85], t: [0.32, 1.65, 1.1], fov: 28, ease: 2.2 },
+      { p: [0.65, 1.55, 0.85], t: [0.0, 1.3, -1.6], fov: 34, ease: 1.8 },
+    ]);
+
+    const sh = shell(ctx, st, 'mirror', { scrimStrength: 0.6 });
     return {
       update(s) {
         W.tick(s, cam);
         if (dust.U) dust.U.uT.value = s.t;
         camRig(s);
-        const b1 = s.k(1, 0, 2.8, E.io2);
-        const b2 = s.k(2, 0.4, 3.6, E.in2);
-        const b3 = s.k(3, 0, 0.7, E.out2);
+        const b1 = s.k(1, 0, 2.2, E.io2);
+        const b2 = s.k(2, 0, 2.4, E.in2);
+        const b3 = s.k(3, 0, 0.8, E.out2);
 
-        // Vanity ring breathes closer during Beat 1
-        ringGrp.position.z = -1.65 + b1 * 0.42;
-        ringGrp.rotation.z = Math.sin(s.t * 0.35) * 0.03;
+        mascot.group.rotation.y = b1 * Math.PI;
+        mascot.head.rotation.z = b1 * 0.26;
+        mascot.group.position.z = 1.35 - b2 * 1.45;
+        mascot.redDot.visible = b1 > 0.3 && b3 < 0.5;
 
-        // Subtle float on fanned 4x6 honeycomb prints
-        prints.forEach((pr, idx) => {
-          pr.position.y = (idx === 0 ? 1.32 : 1.21) + Math.sin(s.t * 0.9 + idx * 1.4) * 0.025;
-        });
-
-        // 12fps shutter flash ticks early in Beat 2, then pure physical swallow to black (cleared on Beat 3)
-        const shutterPulse = s.beat === 2 && s.at(2) > 0.25 && s.at(2) < 1.15
-          ? Math.pow(Math.max(0, Math.sin(s.t * 36.0)), 12) * 0.16
-          : 0;
-        flashMat.opacity = shutterPulse * (1 - b3);
         swallowMat.opacity = clamp(b2 * 0.92 * (1 - b3));
-
+        const shutter = (b2 > 0.65 && b3 < 0.25 && Math.sin(s.t * 24 * Math.PI) > 0.88) ? 0.35 : 0;
+        flashMat.opacity = shutter * (1 - b3);
         sh.update(s);
       },
       render(rt, s) { st.render(rt, s); },
