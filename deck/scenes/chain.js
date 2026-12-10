@@ -1,150 +1,124 @@
-// 02 四個單字 — 資本食物鏈・四位角色 夜 (張姐「壓」➔ 可可「算」➔ K 大「塑」/ 阿宅「迷」)
+// 02 四個單字 — Route B 暗房角色檔案情緒板（張姐「壓」➔ 可可「算」➔ K 大「塑」／阿宅「迷」的資本食物鏈）
 import * as THREE from 'three';
-import { stage, E } from '@engine/scene.js';
+import { E } from '@engine/scene.js';
 import { byId } from '../script.js';
 import { shell } from './lib/shell.js';
 import { rig } from './lib/kit.js';
-import { paperWorld, paperMat, backdrop, blob } from './lib/paper.js';
-import { signTex } from './lib/noir.js';
+import { createDarkroom, dossierPlate, filmStrip, PAL } from './lib/gallery.js';
 
 const S = byId('chain');
-
-function makePillar(W, { char, name, role, color, h, w = 1.05 }) {
-  const grp = new THREE.Group();
-  const bodyM = paperMat(W, { color: '#17141b', color2: '#241e29', solid: true, mottle: 3, rim: 0.45 });
-  const col = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), bodyM);
-  col.position.y = h / 2;
-  grp.add(col);
-
-  // Glowing top crown rim
-  const crown = new THREE.Mesh(
-    new THREE.BoxGeometry(w + 0.05, 0.08, w + 0.05),
-    new THREE.MeshBasicMaterial({ color })
-  );
-  crown.position.y = h + 0.04;
-  grp.add(crown);
-
-  // High-DPI character & role nameplate on front face
-  const plateTex = signTex((g, cw, ch) => {
-    g.fillStyle = '#110e15';
-    g.fillRect(0, 0, cw, ch);
-    g.strokeStyle = color;
-    g.lineWidth = 14;
-    g.strokeRect(20, 20, cw - 40, ch - 40);
-    g.fillStyle = color;
-    g.font = '900 380px "NotoSerifTC", serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(char, cw / 2, ch * 0.41);
-    g.fillStyle = '#f2eadc';
-    g.font = '700 84px "NotoSansTC", sans-serif';
-    g.fillText(name, cw / 2, ch * 0.72);
-    g.fillStyle = '#b4a8a0';
-    g.font = '500 50px "NotoSansTC", sans-serif';
-    g.fillText(role, cw / 2, ch * 0.85);
-  }, 512, 768);
-
-  const face = new THREE.Mesh(
-    new THREE.PlaneGeometry(w * 0.9, w * 1.35),
-    new THREE.MeshBasicMaterial({ map: plateTex })
-  );
-  face.position.set(0, h - w * 0.82, w / 2 + 0.015);
-  grp.add(face);
-  return grp;
-}
 
 export const chain = {
   id: S.id, title: S.title, enterWith: S.enterWith, bed: S.bed, beats: S.beats, notes: S.notes,
   create(ctx) {
-    const st = stage(ctx, {
-      sky: null, fov: 35, near: 0.05, far: 400,
-      look: { exposure: 0.96, bloom: 0.82, threshold: 0.85, knee: 0.6, contrast: 1.2, saturation: 1.08, vignette: 0.58, grain: 0.045, halation: 0.5 },
+    const { st, scene, cam, W, dust } = createDarkroom(ctx, {
+      fov: 34,
+      top: '#040407', mid: '#0e0a12', bottom: '#180c12',
+      fog: '#07060a', fogDensity: 0.034,
+      lamp: '#d94532', lampI: 2.3, lampP: [-1.0, 4.0, 2.2],
+      dustColor: '#f0c4a0', dustColor2: '#58c4e8', dustCount: 130,
     });
-    const { scene, cam } = st;
-    const W = paperWorld(scene, {
-      key: '#d87e6c', keyDir: [0.4, 0.7, 0.4], keyI: 1.4,
-      sky: '#181c2e', ground: '#0a080c', hemiI: 0.22,
-      fog: '#0c0a10', density: 0.032,
-      lamp: '#d94436', lampI: 2.5, lampR: 8, lampP: [0, 3.6, 1.5],
-    });
-    scene.add(backdrop(W, { top: '#050508', mid: '#120e18', bottom: '#1e1015', horizon: 0.1 }));
 
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(40, 40),
-      paperMat(W, { color: '#100e14', color2: '#17131d', solid: true, mottle: 1.8 })
-    );
-    floor.rotation.x = -Math.PI / 2;
-    scene.add(floor);
-
-    // 4 stepped food-chain pillars: 張姐「壓」 -> 可可「算」 -> K 大「塑」 / 阿宅「迷」
+    // 4 architectural photo-dossier plates arranged in a stepped power hierarchy
     const specs = [
-      { char: '壓', name: '張姐', role: '百萬代言 / 三百萬違約金', color: '#e04838', h: 4.1, pos: [-2.85, 0, -1.6] },
-      { char: '算', name: '可可', role: '兜售曖昧 / 私辦現金聚餐', color: '#f2a44c', h: 3.15, pos: [-0.95, 0, -0.4] },
-      { char: '塑', name: 'K 大', role: '造物執念 / 黑函頂替偶裝', color: '#68b8e8', h: 3.55, pos: [1.05, 0, -0.6] },
-      { char: '迷', name: '阿宅', role: '課金榜首 / 吸引保全誘餌', color: '#8c6fe8', h: 2.25, pos: [2.85, 0, 0.5] },
+      {
+        tex: 'still_cctv_a', glyph: '壓', kicker: '01 · GATEKEEPER', name: '張姐',
+        role: '百萬代言 / 三百萬違約金封口', accent: '#e04838',
+        pos: [-3.55, 2.45, -2.0], rotY: 0.24,
+      },
+      {
+        tex: 'still_arena_wide', glyph: '算', kicker: '02 · PREDATOR', name: '可可',
+        role: '精算曖昧 / 私辦現金聚餐', accent: '#e8a854',
+        pos: [-1.18, 1.98, -1.0], rotY: 0.08,
+      },
+      {
+        tex: 'still_arena_bleacher', glyph: '塑', kicker: '03 · CREATOR', name: 'K 大',
+        role: '造物主執念 / 頂替偶裝回收', accent: '#52c4e6',
+        pos: [1.18, 2.18, -1.15], rotY: -0.08,
+      },
+      {
+        tex: 'still_entrance', glyph: '迷', kicker: '04 · DECOY', name: '阿宅',
+        role: '課金榜首 / 吸引保全替死鬼', accent: '#987ee8',
+        pos: [3.55, 1.75, -0.4], rotY: -0.24,
+      },
     ];
-    const pillars = specs.map((sp) => {
-      const p = makePillar(W, sp);
-      p.position.set(...sp.pos);
-      scene.add(p);
-      const sh = blob(1.05, 0.65); sh.position.set(sp.pos[0], 0.01, sp.pos[2]); scene.add(sh);
-      return p;
+
+    const cards = specs.map((sp) => {
+      const card = dossierPlate(ctx, W, sp.tex, {
+        w: 2.05, h: 2.95,
+        glyph: sp.glyph, kicker: sp.kicker, name: sp.name, role: sp.role, accent: sp.accent,
+      });
+      card.group.position.set(...sp.pos);
+      card.group.rotation.y = sp.rotY;
+      scene.add(card.group);
+      return { card, baseY: sp.pos[1] };
     });
 
-    // Dynamic capital-control & entrapment laser beams linking the 4 pillars
-    const beams = [];
-    const pairs = [
-      [[-2.85, 3.7, -1.6], [-0.95, 2.8, -0.4], '#e04838'],
-      [[-0.95, 2.8, -0.4], [2.85, 2.0, 0.5], '#f2a44c'],
-      [[1.05, 3.25, -0.6], [-0.95, 2.8, -0.4], '#68b8e8'],
-      [[1.05, 3.25, -0.6], [2.85, 2.0, 0.5], '#68b8e8'],
-      [[-2.85, 3.7, -1.6], [1.05, 3.25, -0.6], '#e04838'],
+    // Ultra-fine darkroom red/cyan forensic sightlines connecting the complicity web
+    const links = [
+      [[-3.55, 3.85, -2.0], [-1.18, 3.38, -1.0], '#e04838'], // 壓 -> 算
+      [[-1.18, 3.38, -1.0], [3.55, 3.15, -0.4], '#e8a854'],  // 算 -> 迷
+      [[1.18, 3.58, -1.15], [-1.18, 3.38, -1.0], '#52c4e6'], // 塑 -> 算
+      [[1.18, 3.58, -1.15], [3.55, 3.15, -0.4], '#52c4e6'],  // 塑 -> 迷
+      [[-3.55, 3.85, -2.0], [1.18, 3.58, -1.15], '#e04838'], // 壓 <-> 塑 (黑函封口)
     ];
-    for (const [a, b, col] of pairs) {
+    const threads = links.map(([a, b, col]) => {
       const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b);
       const len = va.distanceTo(vb);
-      const cyl = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.024, 0.024, len, 8),
-        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending })
+      const m = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.008, 0.008, len, 6),
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending })
       );
-      cyl.position.copy(va).add(vb).multiplyScalar(0.5);
-      cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), vb.clone().sub(va).normalize());
-      scene.add(cyl);
-      beams.push(cyl);
-    }
-
-    // Closed entrapment ring around the entire cast (visible on beat 2)
-    const lockRing = new THREE.Mesh(
-      new THREE.TorusGeometry(4.2, 0.035, 10, 64),
-      new THREE.MeshBasicMaterial({ color: '#e04838', transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending })
-    );
-    lockRing.rotation.x = Math.PI / 2;
-    lockRing.position.set(0, 0.25, -0.5);
-    scene.add(lockRing);
-
-    const camRig = rig(cam, [
-      { p: [-1.4, 2.8, 7.6], t: [-0.9, 2.4, -0.8], fov: 35 },
-      { p: [2.2, 2.7, 7.2], t: [0.6, 2.3, -0.5], fov: 34, ease: 2.5 },
-      { p: [0.0, 5.4, 8.8], t: [0.0, 1.8, -0.6], fov: 38, ease: 2.2 },
-      { p: [0.0, 3.2, 9.2], t: [0.0, 2.2, -0.5], fov: 36, ease: 1.8 },
-    ], {
-      drift(s, P) { P.x += Math.sin(s.t * 0.25) * 0.12; },
+      m.position.copy(va).add(vb).multiplyScalar(0.5);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), vb.clone().sub(va).normalize());
+      scene.add(m);
+      return m;
     });
 
-    const sh = shell(ctx, st, 'chain', { scrimStrength: 0.58 });
+    // Subtle closed crimson floor arc locking the 4 dossiers together on beat 2
+    const lockRing = new THREE.Mesh(
+      new THREE.TorusGeometry(4.65, 0.016, 8, 96),
+      new THREE.MeshBasicMaterial({ color: PAL.crimson, transparent: true, opacity: 0, blending: THREE.AdditiveBlending })
+    );
+    lockRing.rotation.x = Math.PI / 2;
+    lockRing.position.set(0, 0.04, -1.2);
+    scene.add(lockRing);
+
+    // Subtle deep-background contact strips
+    const bgStrip = filmStrip(ctx, W, ['still_cctv_b', 'still_backstage', 'still_night_alley'], { w: 1.0 });
+    bgStrip.position.set(-6.8, 2.3, -5.2);
+    bgStrip.rotation.y = 0.35;
+    scene.add(bgStrip);
+
+    const camRig = rig(cam, [
+      // b0: focus on left power axis 張姐「壓」+ 可可「算」
+      { p: [-2.6, 2.25, 4.9], t: [-2.1, 2.15, -1.5], fov: 33 },
+      // b1 HERO: glide right across K 大「塑」and 阿宅「迷」as counter-hunt activates
+      { p: [2.2, 2.12, 4.8], t: [1.8, 2.02, -0.9], fov: 33, ease: 2.6 },
+      // b2: elevated symmetrical master shot showing the closed complicity ring
+      { p: [0.0, 3.25, 8.2], t: [0.0, 1.95, -1.2], fov: 36, ease: 2.3 },
+      // b3: calm wide view into phone recap
+      { p: [0.0, 2.35, 8.6], t: [0.0, 2.0, -1.2], fov: 36, ease: 1.8 },
+    ], {
+      drift(s, P) { P.x += Math.sin(s.t * 0.22) * 0.12; },
+    });
+
+    const sh = shell(ctx, st, 'chain', { scrimStrength: 0.56 });
     return {
       update(s) {
         W.tick(s, cam);
+        if (dust.U) dust.U.uT.value = s.t;
         camRig(s);
-        const b1 = s.k(1, 0, 1.8, E.io2);
-        const b2 = s.k(2, 0, 1.6, E.io2);
-        beams.forEach((bm, idx) => {
-          const pulse = 0.5 + 0.5 * Math.sin(s.t * 3.0 + idx * 1.1);
-          bm.material.opacity = (idx < 2 ? 0.55 : 0.25 + 0.6 * b1) * (0.65 + 0.35 * pulse);
+        const b1 = s.k(1, 0, 2.0, E.io2);
+        const b2 = s.k(2, 0, 1.8, E.io2);
+        // K 大「塑」rises subtly to dominate the frame on Beat 1
+        cards[2].card.group.position.y = cards[2].baseY + b1 * 0.24;
+        threads.forEach((th, idx) => {
+          const pulse = 0.65 + 0.35 * Math.sin(s.t * 2.6 + idx * 1.3);
+          th.material.opacity = (idx < 2 ? 0.55 : 0.15 + 0.65 * b1) * pulse;
         });
-        lockRing.material.opacity = 0.65 * b2 * (0.75 + 0.25 * Math.sin(s.t * 4.0));
-        lockRing.scale.setScalar(1.06 - 0.06 * b2);
-        pillars[2].position.y = b1 * 0.28; // K 大 rises to reclaim authorship
+        lockRing.material.opacity = 0.62 * b2 * (0.78 + 0.22 * Math.sin(s.t * 3.5));
+        lockRing.scale.setScalar(1.05 - 0.05 * b2);
         sh.update(s);
       },
       render(rt, s) { st.render(rt, s); },
