@@ -60,7 +60,7 @@ export async function boot({ scenes, transitions, audio }) {
   }
   window.__deck = deck;
   deck.errors = errors;
-  performance.mark('deck:warm0'); if (!qs.has('quick') && !qs.has('headless')) await deck.warmAll((p) => { bar.style.transform = `scaleX(${p.toFixed(3)})`; bar.parentNode.style.setProperty('--p', p.toFixed(3)); pct.textContent = Math.round(p * 100); }, { upTo: qs.has('fast') ? 2 : 99 });   // default: prepare every scene behind the title card (?fast: start after 2)
+  performance.mark('deck:warm0'); if (!qs.has('quick') && !qs.has('headless')) await deck.warmAll((p) => { bar.style.transform = `scaleX(${p.toFixed(3)})`; bar.parentNode.style.setProperty('--p', p.toFixed(3)); pct.textContent = Math.round(p * 100); }, { upTo: qs.has('full') ? 99 : 2 });   // fast mobile start: warm first 2 scenes up front, rest load in background (?full warms all)
   // ready: wait for a click / key (this also unlocks audio). Autoplay and automation start by themselves.
   if (!qs.has('headless')) {
     lbl.textContent = touch ? tr('Tap to begin', '탭하여 시작') : tr('Click to begin', '클릭하여 시작'); load.classList.add('ready');

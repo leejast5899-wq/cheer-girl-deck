@@ -63,24 +63,27 @@ export const art = {
     const t2 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.44, 0.03), towelM2); t2.position.set(-3.4, 2.15, -2.42);
     scene.add(t1, t2);
 
-    // Slide 18 Real Keynote Art-Direction References mounted on the room walls
+    // Slide 18 Real Keynote Art-Direction References mounted on the room walls (darkroom cyan-tinted & cleanly spaced)
     const a2 = makeFrameCard(ctx, W, 'kn_art_2', {
-      h: 2.05, title: '美術空間：週邊滿牆包圍', sub: '海報、應援毛巾與燈串佈置', accent: '#58c0e6',
+      h: 1.65, title: '美術空間：週邊滿牆包圍', sub: '海報、應援毛巾與燈串佈置', accent: '#58c0e6',
+      tint: '#d4e6f4', vignette: 0.38,
     });
-    a2.group.position.set(0, 2.55, -2.35);
+    a2.group.position.set(0, 2.98, -2.35);
     scene.add(a2.group);
 
     const a0 = makeFrameCard(ctx, W, 'kn_art_0', {
-      h: 1.72, title: '收藏小物：應援抱枕', sub: '「花錢支持」具象化成房間陳設', accent: '#ff9852',
+      h: 1.65, title: '收藏小物：應援抱枕', sub: '「花錢支持」具象化成房間陳設', accent: '#ff9852',
+      tint: '#dce6ee', vignette: 0.36,
     });
-    a0.group.position.set(-2.95, 1.35, -1.4);
+    a0.group.position.set(-3.1, 1.52, -1.35);
     a0.group.rotation.y = 0.34;
     scene.add(a0.group);
 
     const a1 = makeFrameCard(ctx, W, 'kn_art_1', {
-      h: 1.72, title: '收藏物件：寫真小卡與海報', sub: '甜美笑容在幽藍暗室中凝視', accent: '#e8b97c',
+      h: 1.65, title: '收藏物件：寫真小卡與海報', sub: '甜美笑容在幽藍暗室中凝視', accent: '#e8b97c',
+      tint: '#d6e6f2', vignette: 0.36,
     });
-    a1.group.position.set(2.95, 1.55, -1.4);
+    a1.group.position.set(3.1, 1.62, -1.35);
     a1.group.rotation.y = -0.34;
     scene.add(a1.group);
 
@@ -107,7 +110,11 @@ export const art = {
         W.tick(s, cam);
         if (dust.U) dust.U.uT.value = s.t;
         camRig(s);
+        const b1 = s.k(1, 0, 1.8, E.io2);
         const b2 = s.k(2, 0, 1.8, E.io2);
+        a2.focus(Math.max(1 - b1, 0.52), { dimMin: 0.45 });
+        a0.focus(b1 * (1 - b2 * 0.55), { dimMin: 0.45 });
+        a1.focus(b2, { dimMin: 0.45 });
         W.set({ lampI: 3.4 - b2 * 1.1 + Math.sin(s.t * 5.0) * 0.15 });
         sh.update(s);
       },

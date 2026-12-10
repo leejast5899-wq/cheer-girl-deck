@@ -32,6 +32,7 @@ export const camera = {
     // Left Wing (Slide 05): 《藍色恐懼》×《黑天鵝》 舞台與狂粉窺視構圖
     const p05a = makeFrameCard(ctx, W, 'kn_s05_0', {
       h: 1.55, title: '《藍色恐懼》偶像舞台', sub: '炫目表演與看台孤立感', accent: '#e05832',
+      tint: '#eef2f6', vignette: 0.28,
     });
     p05a.group.position.set(-4.1, 2.05, -1.6);
     p05a.group.rotation.y = 0.22;
@@ -39,6 +40,7 @@ export const camera = {
 
     const p05b = makeFrameCard(ctx, W, 'kn_s05_1', {
       h: 1.55, title: '《黑天鵝》俯視窺視', sub: '建築樓梯縱深 × 視線追蹤', accent: '#58c0e6',
+      tint: '#e8f1f8', vignette: 0.28,
     });
     p05b.group.position.set(-1.35, 2.05, -2.1);
     p05b.group.rotation.y = 0.08;
@@ -64,6 +66,7 @@ export const camera = {
     // Right Wing (Slide 06): 鏡像分裂與密室壓迫對視
     const p06a = makeFrameCard(ctx, W, 'kn_s06_0', {
       h: 1.55, title: '《黑天鵝》化妝鏡分裂', sub: '鏡框內雙影重疊壓迫', accent: '#d8b068',
+      tint: '#edeff4', vignette: 0.30,
     });
     p06a.group.position.set(1.65, 2.05, -2.0);
     p06a.group.rotation.y = -0.1;
@@ -71,6 +74,7 @@ export const camera = {
 
     const p06b = makeFrameCard(ctx, W, 'kn_s06_1', {
       h: 1.55, title: '《藍色恐懼》鏡面凝視', sub: '真實與虛像錯位對視', accent: '#58c0e6',
+      tint: '#e6f0f8', vignette: 0.30,
     });
     p06b.group.position.set(4.35, 2.05, -1.4);
     p06b.group.rotation.y = -0.24;
@@ -106,6 +110,10 @@ export const camera = {
         camRig(s);
         const b1 = s.k(1, 0, 2.0, E.io2);
         const b2 = s.k(2, 0, 1.8, E.io2);
+        const leftFocus = Math.max(1 - b1, b2 * 0.85);
+        const rightFocus = Math.max(b1 * (1 - b2 * 0.15), b2 * 0.85);
+        p05a.focus(leftFocus); p05b.focus(leftFocus);
+        p06a.focus(rightFocus); p06b.focus(rightFocus);
         vf.position.x = -2.2 + b1 * 4.8 - b2 * 2.6;
         vf.rotation.y = Math.sin(s.t * 0.5) * 0.08;
         mascot.head.rotation.z = -b1 * 0.22;

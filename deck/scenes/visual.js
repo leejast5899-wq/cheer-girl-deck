@@ -5,7 +5,7 @@ import { byId } from '../script.js';
 import { shell } from './lib/shell.js';
 import { rig } from './lib/kit.js';
 import { paperWorld, paperMat, backdrop } from './lib/paper.js';
-import { makeSilhouette, makeMascot, makeFrameCard, makeDust, signTex, darkWallTex } from './lib/noir.js';
+import { makeSilhouette, makeMascot, makeFrameCard, makeDust, signTex, darkWallTex, lerpHex } from './lib/noir.js';
 
 const S = byId('visual');
 
@@ -69,6 +69,7 @@ export const visual = {
 
     const s03Plate = makeFrameCard(ctx, W, 'kn_s03_0', {
       h: 1.55, title: '短片視覺・慢慢變冷', sub: '高光微散 × 構圖窺視感', accent: '#58c0e6',
+      tint: '#e6eff6', vignette: 0.34,
     });
     s03Plate.group.position.set(0, 1.75, -1.8);
     scene.add(s03Plate.group);
@@ -108,12 +109,13 @@ export const visual = {
         const cool = s.k(1, 0, 2.2, E.io2);
         const dark = s.k(2, 0, 2.0, E.io2);
         W.set({
-          key: cool < 0.5 ? '#ffe2b8' : '#7ecae6',
+          key: lerpHex('#ffe2b8', '#7ecae6', cool),
           keyI: lerp(1.9, 1.1, dark),
-          lamp: cool < 0.5 ? '#ffc480' : '#48c6e8',
+          lamp: lerpHex('#ffc480', '#48c6e8', cool),
           lampI: lerp(2.8, 2.1, dark),
           lampP: [lerp(-2.6, 3.6, cool), 2.5, 0.5],
         });
+        s03Plate.focus(cool * (1 - dark * 0.65));
         filterGrp.rotation.y = Math.sin(s.t * 0.45) * 0.14;
         mascot.head.rotation.z = dark * 0.24;
         mascot.group.position.z = 0.4 - dark * 0.7;

@@ -32,6 +32,7 @@ export const lighting = {
     // Left Wing (Slide 07): 舞台強光與冷白日光燈反差
     const p07a = makeFrameCard(ctx, W, 'kn_s07_0', {
       h: 1.55, title: '《藍色恐懼》冷光窗格', sub: '日常與窺視的色溫切割', accent: '#6ee2ff',
+      tint: '#dcebf5', vignette: 0.36,
     });
     p07a.group.position.set(-4.0, 2.05, -1.6);
     p07a.group.rotation.y = 0.2;
@@ -39,6 +40,7 @@ export const lighting = {
 
     const p07b = makeFrameCard(ctx, W, 'kn_s07_1', {
       h: 1.55, title: '《黑天鵝》冷白壓迫', sub: '舞台強光與鏡前孤立', accent: '#f2eadc',
+      tint: '#e2ecf4', vignette: 0.36,
     });
     p07b.group.position.set(-1.3, 2.05, -2.0);
     p07b.group.rotation.y = 0.08;
@@ -54,6 +56,7 @@ export const lighting = {
     // Right Wing (Slide 08): 螢幕幽藍 × 壓黑終局
     const p08a = makeFrameCard(ctx, W, 'kn_s08_0', {
       h: 1.55, title: '《黑天鵝》逆光剪影', sub: '高光輪廓與壓黑背景', accent: '#e8b97c',
+      tint: '#dce6f0', vignette: 0.42,
     });
     p08a.group.position.set(1.5, 2.05, -2.0);
     p08a.group.rotation.y = -0.08;
@@ -61,6 +64,7 @@ export const lighting = {
 
     const p08b = makeFrameCard(ctx, W, 'kn_s08_1', {
       h: 1.55, title: '暗房螢幕幽藍 × 壓黑終局', sub: '極低暗部讓黑影吞沒空間', accent: '#d94532',
+      tint: '#d6e6f2', vignette: 0.44,
     });
     p08b.group.position.set(4.2, 2.05, -1.5);
     p08b.group.rotation.y = -0.22;
@@ -97,6 +101,10 @@ export const lighting = {
         camRig(s);
         const b1 = s.k(1, 0, 2.0, E.io2);
         const b2 = s.k(2, 0, 1.8, E.io2);
+        const leftFocus = Math.max(1 - b1, b2 * 0.85);
+        const rightFocus = Math.max(b1 * (1 - b2 * 0.1), b2 * 0.9);
+        p07a.focus(leftFocus, { dimMin: 0.48 }); p07b.focus(leftFocus, { dimMin: 0.48 });
+        p08a.focus(rightFocus, { dimMin: 0.48 }); p08b.focus(rightFocus, { dimMin: 0.48 });
         W.set({ keyI: lerp(1.75, 0.95, b1), lampI: lerp(3.2, 2.2, b2) });
         stageSpot.u.uA.value = 0.14 * (1 - b1 * 0.55) * (1 - clamp(s.exit * 1.5));
         mascot.head.rotation.z = b1 * 0.2;

@@ -30,7 +30,7 @@ export const finale = {
     const kick = T('終章　·　八大章節，一張藍圖', { x: X + 86, y: 250, size: 20, weight: 300, color: GOLD, tracking: 0.5 });
     const kickRule = ov.add(new ctx.Panel({ x: X, y: 250, w: 64, h: 1, color: GOLD, order: 5 }));
     const title = T('樂天，女孩', { x: X - 6, y: 360, size: 124, weight: 900, font: 'serif', color: PAPERC, tracking: 0.06 });
-    const sub = T('CHEER, GIRL — 導演：翁宣叡 · 製片：徐子薇', { x: X, y: 470, size: 28, weight: 500, font: 'serif', color: CRIMSON, tracking: 0.1 });
+    const sub = T('CHEER, GIRL — 導演：翁宣叡 · 製片：徐子薇 · 攝影燈光：李丞凱', { x: X, y: 470, size: 24, weight: 500, font: 'serif', color: CRIMSON, tracking: 0.08 });
     const credit = T('製作簡報 3D 動畫版（劇本持續深化調整中）', { x: X, y: 536, size: 18, weight: 300, color: DIM, tracking: 0.18 });
 
     // Eight proposal chapters mapped dynamically in one balanced column on the right

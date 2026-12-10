@@ -6,6 +6,14 @@ import { P3 } from './kit.js';
 import { CAST } from './cast.js';
 import { paperMat, PAPER_GLSL, assetTex, blob } from './paper.js';
 
+// Smooth linear hex color interpolation for lighting transitions (eliminates hard pop)
+const _cA = new THREE.Color(), _cB = new THREE.Color();
+export function lerpHex(hexA, hexB, t) {
+  _cA.set(hexA); _cB.set(hexB);
+  _cA.lerp(_cB, Math.max(0, Math.min(1, t)));
+  return '#' + _cA.getHexString();
+}
+
 // High-DPI mipmapped canvas texture painted cleanly onto 3D props & editorial slates
 export function signTex(drawFn, w = 1024, h = 1024) {
   const cv = document.createElement('canvas');
@@ -79,6 +87,8 @@ export function makeFrameCard(ctx, W, key, {
   glow = true,
   shadow = true,
   yCenter = true,
+  tint = '#ffffff',
+  vignette = 0.0,
 } = {}) {
   const asp = CAST[key] || 1.5;
   let pw, ph;
@@ -88,6 +98,8 @@ export function makeFrameCard(ctx, W, key, {
   else { pw = 2.4; ph = pw / asp; }
 
   const grp = new THREE.Group();
+  const inner = new THREE.Group();
+  grp.add(inner);
   const pad = 0.08;
   const fw = pw + pad * 2;
   const fh = ph + pad * 2;
@@ -96,26 +108,44 @@ export function makeFrameCard(ctx, W, key, {
   const boxM = paperMat(W, { color: backColor, color2: '#1f1b24', solid: true, gold: 0.35, rim: 0.45 });
   const backing = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, 0.055), boxM);
   backing.position.y = cy;
-  grp.add(backing);
+  inner.add(backing);
 
   // Subtle brushed-gold hairline rim around image
+  let trimM = null;
   if (glow) {
-    const trimM = new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.78 });
+    trimM = new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.78 });
     const tW = fw + 0.02, tH = fh + 0.02, tB = 0.018;
     const top = new THREE.Mesh(new THREE.BoxGeometry(tW, tB, 0.062), trimM); top.position.set(0, cy + fh / 2, 0);
     const bot = new THREE.Mesh(new THREE.BoxGeometry(tW, tB, 0.062), trimM); bot.position.set(0, cy - fh / 2, 0);
     const lft = new THREE.Mesh(new THREE.BoxGeometry(tB, tH, 0.062), trimM); lft.position.set(-fw / 2, cy, 0);
     const rgt = new THREE.Mesh(new THREE.BoxGeometry(tB, tH, 0.062), trimM); rgt.position.set(fw / 2, cy, 0);
-    grp.add(top, bot, lft, rgt);
+    inner.add(top, bot, lft, rgt);
   }
 
-  const photo = new THREE.Mesh(
-    new THREE.PlaneGeometry(pw, ph),
-    new THREE.MeshBasicMaterial({ map: ctx.tex(key) })
-  );
+  const baseTint = new THREE.Color(tint);
+  const photoMat = new THREE.MeshBasicMaterial({ map: ctx.tex(key), color: baseTint.clone() });
+  const photo = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), photoMat);
   photo.position.set(0, cy, 0.032);
-  grp.add(photo);
+  inner.add(photo);
 
+  // Optional soft darkroom edge vignette so dark-scene cards blend into obsidian walls instead of glaring
+  if (vignette > 0) {
+    const vigTex = signTex((g, vw, vh) => {
+      g.clearRect(0, 0, vw, vh);
+      const rg = g.createRadialGradient(vw / 2, vh / 2, vw * 0.24, vw / 2, vh / 2, vw * 0.64);
+      rg.addColorStop(0, 'rgba(0,0,0,0)');
+      rg.addColorStop(1, `rgba(6,8,14,${Math.min(0.75, vignette)})`);
+      g.fillStyle = rg; g.fillRect(0, 0, vw, vh);
+    }, 256, 256);
+    const vigMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(pw, ph),
+      new THREE.MeshBasicMaterial({ map: vigTex, transparent: true, depthWrite: false })
+    );
+    vigMesh.position.set(0, cy, 0.034);
+    inner.add(vigMesh);
+  }
+
+  let capMat = null;
   if (title || sub) {
     const capH = 0.36;
     const capTex = signTex((g, cw, ch) => {
@@ -139,12 +169,10 @@ export function makeFrameCard(ctx, W, key, {
         g.fillText(sub, 34, title ? ch * 0.76 : ch * 0.5);
       }
     }, 1024, 192);
-    const capMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(fw, capH),
-      new THREE.MeshBasicMaterial({ map: capTex, transparent: true })
-    );
+    capMat = new THREE.MeshBasicMaterial({ map: capTex, transparent: true, opacity: 1 });
+    const capMesh = new THREE.Mesh(new THREE.PlaneGeometry(fw, capH), capMat);
     capMesh.position.set(0, cy - fh / 2 - capH * 0.56, 0.02);
-    grp.add(capMesh);
+    inner.add(capMesh);
   }
 
   if (shadow) {
@@ -152,7 +180,18 @@ export function makeFrameCard(ctx, W, key, {
     sh.position.y = yCenter ? -fh / 2 - 0.12 : 0.01;
     grp.add(sh);
   }
-  return { group: grp, w: fw, h: fh };
+
+  // Spotlight Focus controller: k in [0, 1] floats the active card forward (+liftZ) and dims inactive cards
+  const focus = (k, { liftZ = 0.24, dimMin = 0.54 } = {}) => {
+    const c = Math.max(0, Math.min(1, k));
+    inner.position.z = c * liftZ;
+    const br = dimMin + (1 - dimMin) * c;
+    photoMat.color.copy(baseTint).multiplyScalar(br);
+    if (trimM) trimM.opacity = 0.25 + 0.75 * c;
+    if (capMat) capMat.opacity = 0.52 + 0.48 * c;
+  };
+
+  return { group: grp, inner, photoMat, trimM, focus, w: fw, h: fh };
 }
 
 // Taipei Gymnasium maple court floor texture with subtle warm-dark paper wood planks

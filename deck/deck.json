@@ -47,9 +47,9 @@
       "visual": "tension",
       "camera": "tension",
       "lighting": "climax",
-      "casting": "arena",
-      "location": "arena",
-      "wardrobe": "tension",
+      "casting": "daily",
+      "location": "daily",
+      "wardrobe": "daily",
       "art": "climax",
       "finale": "climax"
     },

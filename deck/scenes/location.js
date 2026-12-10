@@ -1,6 +1,6 @@
 // 06 台北體育館 — 紅館實景勘景與場館結構模型 (P.14–P.15：台北體育館三張實勘照 ＋ 3D 球場看台紙雕模型)
 import * as THREE from 'three';
-import { stage } from '@engine/scene.js';
+import { stage, E } from '@engine/scene.js';
 import { byId } from '../script.js';
 import { shell } from './lib/shell.js';
 import { rig } from './lib/kit.js';
@@ -98,6 +98,11 @@ export const location = {
         W.tick(s, cam);
         if (dust.U) dust.U.uT.value = s.t;
         camRig(s);
+        const b1 = s.k(1, 0, 1.8, E.io2);
+        const b2 = s.k(2, 0, 1.8, E.io2);
+        l1.focus(Math.max(1 - b1, 0.55));
+        l0.focus(b1 * (1 - b2 * 0.55));
+        l2.focus(b2);
         sh.update(s);
       },
       render(rt, s) { st.render(rt, s); },

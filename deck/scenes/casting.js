@@ -1,11 +1,11 @@
 // 05 演員定案 — 五位定案角色 (P.9–P.13：洪紫緹 可可、陸子刊 K 大、王為心 經紀人、陳羿岑 舞者、賴伊柔 舞者)
 import * as THREE from 'three';
-import { stage } from '@engine/scene.js';
+import { stage, E } from '@engine/scene.js';
 import { byId } from '../script.js';
 import { shell } from './lib/shell.js';
 import { rig } from './lib/kit.js';
 import { paperWorld, backdrop } from './lib/paper.js';
-import { makeFrameCard, makeSoftSpot, makeSilhouette, makeDust, darkWallTex } from './lib/noir.js';
+import { makeFrameCard, makeSoftSpot, makeDust, darkWallTex } from './lib/noir.js';
 
 const S = byId('casting');
 
@@ -68,32 +68,28 @@ export const casting = {
     const cD2 = makeFrameCard(ctx, W, 'kn_cast_dancer2_0', {
       h: 2.05, title: '舞者 · 賴伊柔', sub: '157 / 45 / 21', accent: '#e8b97c',
     });
-    cD2.group.position.set(6.25, 2.22, -0.1);
-    cD2.group.rotation.y = -0.44;
+    cD2.group.position.set(5.95, 2.22, -0.35);
+    cD2.group.rotation.y = -0.38;
     scene.add(cD2.group);
 
-    // Route A paper-craft lead standees anchoring the foreground edges
-    const cocoStand = makeSilhouette(W, { role: 'coco', height: 1.48, kneeTape: true, shadow: true });
-    cocoStand.position.set(-2.95, 0, 1.05);
-    cocoStand.rotation.y = 0.25;
-    scene.add(cocoStand);
+    const cD2Alt = makeFrameCard(ctx, W, 'kn_cast_dancer2_1', {
+      h: 1.42, title: '舞者側拍形象', sub: '賴伊柔 · 活潑舞台神態', accent: '#e8b97c',
+    });
+    cD2Alt.group.position.set(7.45, 1.88, 0.85);
+    cD2Alt.group.rotation.y = -0.52;
+    scene.add(cD2Alt.group);
 
-    const kdaStand = makeSilhouette(W, { role: 'kda', height: 1.56, shadow: true });
-    kdaStand.position.set(-0.25, 0, 0.95);
-    kdaStand.rotation.y = -0.18;
-    scene.add(kdaStand);
-
-    // Twin soft theatrical overhead spots
+    // Twin soft theatrical overhead spots (pure live-action portrait gallery — no clashing paper cutouts in front)
     scene.add(makeSoftSpot(W, { color: '#ffd9a8', opacity: 0.12, r: 2.6, h: 6.5, pos: [-2.8, 3.2, -0.5] }).mesh);
     scene.add(makeSoftSpot(W, { color: '#9ee0f6', opacity: 0.10, r: 2.8, h: 6.5, pos: [3.6, 3.2, -0.5] }).mesh);
 
     const dust = makeDust(scene, { color: '#ffd8b0', color2: '#68d4f4', count: 140 });
 
     const camRig = rig(cam, [
-      { p: [-2.8, 1.85, 5.4], t: [-2.85, 1.82, -1.4], fov: 36 },
-      { p: [3.6, 1.9, 5.4], t: [3.6, 1.85, -1.2], fov: 36, ease: 2.6 },
-      { p: [0.0, 2.2, 9.0], t: [0.2, 1.75, -1.4], fov: 38, ease: 2.3 },
-      { p: [0.0, 2.4, 9.6], t: [0.2, 1.75, -1.4], fov: 39, ease: 1.8 },
+      { p: [-2.8, 1.9, 5.2], t: [-2.85, 1.9, -1.4], fov: 35 },
+      { p: [3.8, 1.95, 5.4], t: [3.85, 1.9, -1.1], fov: 35, ease: 2.6 },
+      { p: [0.3, 2.25, 9.2], t: [0.4, 1.85, -1.4], fov: 38, ease: 2.3 },
+      { p: [0.3, 2.4, 9.8], t: [0.4, 1.85, -1.4], fov: 39, ease: 1.8 },
     ], {
       drift(s, P) { P.x += Math.sin(s.t * 0.22) * 0.14; },
     });
@@ -104,6 +100,13 @@ export const casting = {
         W.tick(s, cam);
         if (dust.U) dust.U.uT.value = s.t;
         camRig(s);
+        const b1 = s.k(1, 0, 1.8, E.io2);
+        const b2 = s.k(2, 0, 1.6, E.io2);
+        const leadF = Math.max(1 - b1, b2 * 0.9);
+        const supF = Math.max(b1 * (1 - b2 * 0.1), b2 * 0.9);
+        cCoco.focus(leadF); cCocoField.focus(leadF * 0.92); cKda.focus(leadF);
+        cMgr.focus(Math.max(0.75, b2));
+        cD1.focus(supF); cD2.focus(supF); cD2Alt.focus(supF * 0.92);
         sh.update(s);
       },
       render(rt, s) { st.render(rt, s); },
