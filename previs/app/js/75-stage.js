@@ -1,0 +1,88 @@
+/* ===== 9. 把狀態送進引擎：燈、演員、攝影機 ===== */
+let E = null, wk = null, small = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 900; const boardC = {};
+const items = k => Store.all(S.scene, k), item = id => { const v = Store.get(S.scene, id); return v ? { id, ...v } : null; };
+/* ---- 碰撞用的面片：把點拖到地板、看台、牆上 ---- */
+let RQ = null; function rayScene(o, d, max = 90, pred) { let b = max, hit = null; const Q = RQ; for (let i = 0; i < Q.n; i++) { const n = Q.N, a = i * 3, dn = d[0] * n[a] + d[1] * n[a + 1] + d[2] * n[a + 2]; if (Math.abs(dn) < 1e-6) continue; const q = i * 12, P = Q.q, x = P[q] - o[0], y = P[q + 1] - o[1], z = P[q + 2] - o[2], t = (x * n[a] + y * n[a + 1] + z * n[a + 2]) / dn; if (t < .02 || t >= b) continue; if (pred && !pred(o[1] + d[1] * t, i)) continue; const px = d[0] * t - x, py = d[1] * t - y, pz = d[2] * t - z, s = (px * P[q + 3] + py * P[q + 4] + pz * P[q + 5]) * Q.i[i * 2]; if (s < 0 || s > 1) continue; const w = (px * P[q + 6] + py * P[q + 7] + pz * P[q + 8]) * Q.i[i * 2 + 1]; if (w < 0 || w > 1) continue; b = t; hit = { t, p: add(o, mul(d, t)), n: [n[a], n[a + 1], n[a + 2]] }; } return hit; }
+function buildRay(q) { const n = q.length / 12, N = new Float32Array(n * 3), I = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const a = i * 12, u = [q[a + 3], q[a + 4], q[a + 5]], v = [q[a + 6], q[a + 7], q[a + 8]]; N.set(unit(cross(u, v)), i * 3); I[i * 2] = 1 / dot(u, u); I[i * 2 + 1] = 1 / dot(v, v); } RQ = { q, n, N, i: I }; }
+/* 某個平面位置的地面高度（從 y 往下找） */
+const floorY = (x, z, y = 40) => { const h = rayScene([x, y + .25, z], [0, -1, 0], 60); return h ? h.p[1] : 0; };
+/* ---- 座椅 ---- */
+let SEATS = []; function seatList() { SEATS = []; E.seats.forEach((s, g) => { for (let i = 0; i < s.n; i++) SEATS.push({ g, i, x: s.I[i * 4], y: s.I[i * 4 + 1], z: s.I[i * 4 + 2], ry: s.I[i * 4 + 3], k: s.k }); }); }
+const nearSeat = (x, y, z, max = .6) => { let b = null, bd = max; SEATS.forEach((s, i) => { const d = Math.hypot(s.x - x, s.z - z, (s.y - y) * .6); if (d < bd) { bd = d; b = i; } }); return b; };
+const SEATH = .43;
+/* ---- 演員 ---- */
+const walkers = new Map();
+const actorBase = a => { if (a.seat != null && SEATS[a.seat] && (POSES[a.pose] || {}).sit) { const s = SEATS[a.seat]; return { x: s.x + Math.sin(s.ry) * .16, y: s.y, z: s.z + Math.cos(s.ry) * .16, ry: s.ry + (a.sry || 0) }; } return { x: a.x, y: a.y || 0, z: a.z, ry: a.ry || 0 }; };
+/* 走位：t 秒時在哪裡 */
+function actorAt(a, t) { const b = actorBase(a); if (t == null || !a.path || !a.path.length) return { ...b, w: null }; const P = [[b.x, b.y, b.z], ...a.path], v = a.sp || 1.2; let d = Math.max(0, t - (a.dl || 0)) * v; for (let i = 0; i < P.length - 1; i++) { const L = Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][2] - P[i][2]) || .001; if (d < L) { const k = d / L; return { x: mix(P[i][0], P[i + 1][0], k), y: mix(P[i][1], P[i + 1][1], k), z: mix(P[i][2], P[i + 1][2], k), ry: Math.atan2(P[i + 1][0] - P[i][0], P[i + 1][2] - P[i][2]), w: t > (a.dl || 0) ? { t: d * (v > 2.6 ? 3.4 : 4.6), k: v > 2.6 ? 1.35 : clamp(v / 1.4, .55, 1) } : null }; } d -= L; } const e = P[P.length - 1], q = P[P.length - 2]; return { x: e[0], y: e[1], z: e[2], ry: a.er != null ? a.er : Math.atan2(e[0] - q[0], e[2] - q[2]), w: null, end: true }; }
+const poseNow = (a, w) => { const p = POSES[a.pose] || POSES.stand; if (w && w.end && a.ep) return a.ep; return a.pose; };
+function syncActors(t) {
+  const T = THREE, live = new Set(), down = new Set(); let shadow = false;
+  for (const a of items('actor')) {
+    if (a.off) continue; live.add(a.id); let g = walkers.get(a.id); if (!g || g.who !== a.who) { if (g) killActor(g); g = mkActor(a.who); walkers.set(a.id, g); }
+    const w = actorAt(a, t), sitting = !w.w && (POSES[a.pose] || {}).sit, key = JSON.stringify([poseNow(a, w), a.sm, a.hy, a.hp, w.w && [Math.round(w.w.t * 20), w.w.k], sitting]); if (sitting && a.seat != null) down.add(a.seat);
+    if (g.key !== key) { g.key = key; const so = solve(a.who, { pose: poseNow(a, w), smile: a.sm, head: [a.hy || 0, a.hp || 0], seat: SEATH }, w.w); skinMesh(a.who, so, g.P.array, g.N.array); g.P.needsUpdate = g.N.needsUpdate = true; g.so = so; shadow = true; propFor(g, a, so); }
+    const m = new T.Matrix4().makeRotationY(w.ry).setPosition(w.x, w.y, w.z), mk = [w.x, w.y, w.z, w.ry].map(v => v.toFixed(3)).join(); if (g.mk !== mk) { g.mk = mk; g.o.at(m); shadow = true; } if (g.prop) { const p = g.so.prop, q = new T.Matrix4(); if (p && p.r) { const r = p.r, c = p.p; q.set(r[0], r[1], r[2], c[0], r[3], r[4], r[5], c[1], r[6], r[7], r[8], c[2], 0, 0, 0, 1); } else { const R = g.so.R[BI[g.hb]], c = add(g.so.T[BI[g.hb]], M3.v(R, g.off)), r = M3.mul(R, g.rr); q.set(r[0], r[1], r[2], c[0], r[3], r[4], r[5], c[1], r[6], r[7], r[8], c[2], 0, 0, 0, 1); } g.prop.at(q.premultiply(m)); }
+    g.pos = w;
+  }
+  for (const [id, g] of walkers) if (!live.has(id)) { killActor(g); walkers.delete(id); shadow = true; }
+  const A = E.U.uAc.value; let n = 0; for (const [, g] of walkers) if (n < MAXA) { const w = g.pos, si = g.so.sit; A[n++].set(w.x, w.y + (si ? .43 : 0), w.z, si ? .34 : .30); } for (const l of items('light')) if (n < MAXA && !FX[l.t].solid && l.t !== 'mc') A[n++].set(l.x, floorY(l.x, l.z, l.y - .3), l.z, .22); E.U.uAn.value = n;
+  seatDown(down); if (shadow && E.lights.length) E.dirty.shadow = true; if (shadow) E.dirty.view = true;
+}
+function mkActor(who) { const T = THREE, m = CAST.m[who], g = new T.BufferGeometry(), P = new T.BufferAttribute(new Float32Array(m.n * 3), 3).setUsage(T.DynamicDrawUsage), N = new T.BufferAttribute(new Int16Array(m.n * 4), 4, true).setUsage(T.DynamicDrawUsage), C = new Uint8Array(m.n * 4), A = new Uint8Array(m.n * 4), X = new Float32Array(m.n * 2), RS = new Float32Array(m.n * 3); for (let i = 0; i < m.n; i++) { for (let k = 0; k < 3; k++) { const v = m.c[i * 4 + k] / 255; C[i * 4 + k] = Math.sqrt(v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4) * 255; } const q = m.c[i * 4 + 3]; A[i * 4 + 1] = q; A[i * 4] = q === 102 || q === 107 ? 11 : q === 133 ? 12 : q >= 176 && q < 243 ? 13 : 0; RS[i * 3] = m.p[i * 3] * 1e-4 - m.eye[0]; RS[i * 3 + 1] = m.p[i * 3 + 1] * 1e-4 - m.eye[1]; RS[i * 3 + 2] = m.p[i * 3 + 2] * 1e-4 - m.eye[2]; const u = m.u[i * 2], v = m.u[i * 2 + 1]; if (u < 255) { X[i * 2] = u / 250; X[i * 2 + 1] = v / 250; A[i * 4 + 3] = 1; } else { X[i * 2] = X[i * 2 + 1] = -1; } } g.setAttribute('position', P); g.setAttribute('normal', N); g.setAttribute('color', new T.BufferAttribute(C, 4, true)); g.setAttribute('aux', new T.BufferAttribute(A, 4, false)); g.setAttribute('tex', new T.BufferAttribute(X, 2)); g.setAttribute('rest', new T.BufferAttribute(RS, 3)); g.setIndex(new T.BufferAttribute(new Uint16Array(m.i), 1)); return { who, o: E.dynMesh(g), P, N, key: '' }; }
+function killActor(g) { g.o.kill(); g.o.a.geometry.dispose(); if (g.prop) { g.prop.kill(); g.prop = null; } }
+function propFor(g, a, so) { const k = so.prop ? so.prop.k : a.bag ? 'tote' : null; if (g.pk === k) return; g.pk = k; if (g.prop) { g.prop.kill(); g.prop = null; } if (!k) return; g.prop = E.dynMesh(propGeo(k)); g.hb = k === 'tote' ? 'sp3' : 'hand.R'; if (k === 'phone') { g.off = [0, -.10, .02]; g.rr = M3.x(-.5); } else if (k === 'paper') { g.off = [0, -.12, .03]; g.rr = M3.x(-.3); } else if (k === 'tote') { g.off = [.17, -.16, -.02]; g.rr = M3.I(); } }
+/* 有人坐的椅子把座墊放下 */
+let downKey = '', downM = []; function seatDown(set) { const key = [...set].sort().join(); if (key === downKey) return; downKey = key; for (const m of downM) m.kill(); downM = []; E.seats.forEach(s => { s.ip.array.set(s.I); s.ip.needsUpdate = true; }); for (const i of set) { const q = SEATS[i], s = q && E.seats[q.g]; if (!s || !s.dn) continue; s.ip.array[q.i * 4 + 1] = -60; const T = THREE, g = new T.BufferGeometry(), M = s.dn, P = E.arr(Int16Array, M.p), F = new Float32Array(P.length); for (let j = 0; j < P.length; j++) F[j] = P[j] * .001; g.setAttribute('position', new T.BufferAttribute(F, 3)); g.setAttribute('normal', new T.BufferAttribute(E.arr(Int8Array, M.n), 4, true)); const c = E.arr(Uint8Array, M.c).slice(), a = E.arr(Uint8Array, M.a).slice(); for (let j = 0; j < a.length; j += 4) { if (a[j + 2]) for (let k = 0; k < 3; k++) c[j + k] *= Math.sqrt(s.col[k]); a[j] = 0; a[j + 1] = 88; a[j + 2] = 0; a[j + 3] = 0; } g.setAttribute('color', new T.BufferAttribute(c, 4, true)); g.setAttribute('aux', new T.BufferAttribute(a, 4, false)); g.setAttribute('tex', new T.BufferAttribute(new Float32Array(F.length / 3 * 2).fill(-1), 2)); g.setIndex(new T.BufferAttribute(E.arr(Uint32Array, M.i), 1)); const o = E.dynMesh(g); o.at(new T.Matrix4().makeRotationY(q.ry).setPosition(q.x, q.y, q.z)); downM.push(o); } }
+const faceOf = id => { const g = walkers.get(id); if (!g) return null; const e = g.so.eye, w = g.pos, c = Math.cos(w.ry), s = Math.sin(w.ry); return [w.x + c * e[0] + s * e[2], w.y + e[1], w.z - s * e[0] + c * e[2]]; };
+/* ---- 燈 ---- */
+function lightColor(l) { const c = cct(l.ct || 5600), s = (l.sa || 0) / 100; if (!s) return c; const g = hsv(l.hu || 0, 1, 1), m = c.map((v, i) => v * mix(1, g[i], s)), y = .2126 * m[0] + .7152 * m[1] + .0722 * m[2]; return m.map(v => v / Math.sqrt(Math.max(y, .03))); }
+const aimPt = l => (l.lk && faceOf(l.lk)) || [l.tx ?? l.x, l.ty ?? 1.3, l.tz ?? l.z - 2];
+const candela = l => { const F = FX[l.t]; let c = cdAt(F, l.ct || 5600) * (l.i ?? 100) / 100; if (l.t === 'dome' && l.df === 2) c *= .5; if (l.t === 'dome' && l.gr) c *= .62; if (l.t === 'air' && l.one) c *= .5; return c; };
+function basisOf(d) { const up = Math.abs(d[1]) > .97 ? [0, 0, -1] : [0, 1, 0], X = unit(cross(d, up)); return [X, cross(X, d)]; }
+const solidDir = l => { const c = Math.cos(l.rx || 0); return [Math.sin(l.ry || 0) * c, Math.sin(l.rx || 0), Math.cos(l.ry || 0) * c]; };
+function toLight(l) {
+  const F = FX[l.t], p = [l.x, l.y, l.z], c = mul(lightColor(l), candela(l));
+  if (F.k === 3) { const a = unit(sub(aimPt(l), p)), [X, Y] = basisOf(a), ax = l.hz ? X : Y; return { id: l.id, t: 3, p: add(p, mul(a, F.w / 2 + .01)), d: ax, sd: a, x: l.hz ? Y : X, y: ax, sy: Y, w: F.w, h: F.h, c, fov: 2.75, near: .10, soft: .045, skip: F.w }; }
+  const d = F.k === 2 ? [0, -1, 0] : unit(sub(aimPt(l), p)), [X, Y] = basisOf(d); if (F.k === 2) return { id: l.id, t: 2, p, d, x: X, y: Y, w: F.w * .8, h: F.h * .8, round: 1, c, fov: 2.8, near: .36, soft: .05, skip: .33 };
+  if (F.k === 1 && l.t === 'dome' && l.gr) { return { id: l.id, t: 0, p: add(p, mul(d, .03)), d, x: X, y: Y, w: F.w, h: F.h, round: 1, c, co: Math.cos(rad(34)), ci: Math.cos(rad(8)), fov: 1.35, near: .06, soft: .06, skip: .1 }; }
+  if (F.k === 1) return { id: l.id, t: 1, p: add(p, mul(d, .02)), d, x: X, y: Y, w: F.w, h: F.h, round: F.rd, c, fov: 2.7, near: .05, soft: .012 + Math.max(F.w, F.h) * .05, skip: .08 };
+  const b = rad(F.b / 2); return { id: l.id, t: 0, p, d, x: X, y: Y, w: F.w, h: F.h, round: 1, c, co: Math.cos(Math.min(1.45, b * 1.25)), ci: Math.cos(b * .6), fov: Math.min(2.6, 2 * b * 1.28 + .05), near: .08, soft: .006, skip: .05 };
+}
+const rigs = new Map();
+function syncLights(gi = true) {
+  const L = [], G = []; let solids = '';
+  for (const l of items('light')) {
+    const F = FX[l.t]; if (F.solid) { solids += [l.x, l.y, l.z, l.ry, l.rx, l.on].join(); if (l.on !== false && l.t === 'refl' && l.rf !== 'black') { const d = solidDir(l), [X, Y] = basisOf(d), b = { id: l.id, t: 1, p: add([l.x, l.y, l.z], mul(d, .03)), d, x: X, y: Y, w: 1.1, h: 1.1, round: 1, c: boardC[l.id] || [0, 0, 0], fov: 2.6, near: .05, soft: .05 }; L.push(b); G.push({ ...b, board: true, refl: RFL[l.rf || 'white'][1], area: .95, amb: [E.uAmb.value.x * .6, E.uAmb.value.y * .6, E.uAmb.value.z * .6] }); } continue; }
+    if (l.on === false || !(l.i ?? 100)) continue; const q = toLight(l); L.push(q); G.push(q);
+  }
+  E.lights = L.slice(0, MAXL); E.dirty.shadow = true; if (gi) { giMsg = G.slice(0, MAXL).map(l => ({ id: l.id, t: l.t, p: l.p, d: l.d, c: l.c, co: l.co, ci: l.ci, skip: l.skip, board: l.board, refl: l.refl, area: l.area, amb: l.amb })); giSend(); } syncRigs(); wake();
+}
+let giMsg = null, giBusy = false; function giSend() { if (!wk || giBusy || !giMsg) return; const m = giMsg; giMsg = null; const key = JSON.stringify(m); if (key === giSend.k) return; giSend.k = key; giBusy = true; wk.postMessage({ t: 'light', lights: m }); }
+const mat4of = (X, Y, Z, p) => new THREE.Matrix4().set(X[0], Y[0], Z[0], p[0], X[1], Y[1], Z[1], p[1], X[2], Y[2], Z[2], p[2], 0, 0, 0, 1);
+const standOf = l => FX[l.t].nostand ? null : l.st || (l.t === 'refl' || l.t === 'flag' || FX[l.t].k === 3 ? 'c' : 's');
+/* 燈具與腳架的模型 */
+function syncRigs() {
+  const live = new Set(), T = THREE; for (const l of items('light')) {
+    const F = FX[l.t], fl = floorY(l.x, l.z, l.y - .02), st = standOf(l), key = [l.t, !!l.hz, l.rf, st, st ? (l.y - fl).toFixed(2) : 0].join(); live.add(l.id); let g = rigs.get(l.id); if (g && g.key !== key) { killRig(g); g = null; }
+    if (!g) { const [a, b] = headGeo(l.t, l.hz, l.rf); g = { key, a: E.dynMesh(a, { noShadow: !F.solid && F.k !== 3 }), b: b && E.dynMesh(b, { noShadow: true }) }; const hh = l.y - fl - (F.k === 1 && !F.solid || F.k === 0 ? .20 : F.k === 3 ? F.h * (l.hz ? 0 : .5) : F.solid ? .5 : -.3); if (st && hh > .15) g.s = E.dynMesh(standGeo(hh, st)); rigs.set(l.id, g); }
+    const p = [l.x, l.y, l.z]; let Z, X, Y; if (F.solid) { Z = solidDir(l); X = [Math.cos(l.ry || 0), 0, -Math.sin(l.ry || 0)]; Y = cross(Z, X); } else if (F.k === 2) { Z = [0, 0, 1]; X = [1, 0, 0]; Y = [0, 1, 0]; } else { Z = unit(sub(aimPt(l), p)); const b = basisOf(Z); X = mul(b[0], -1); Y = b[1]; } const m = mat4of(X, Y, Z, p); g.a.at(m); if (g.b) { g.b.at(m); const on = l.on !== false && (l.i ?? 100) > 0, c = candela(l), ar = F.k === 3 ? F.h * F.w : F.k === 2 ? PI * .31 * .31 : F.w * F.h * (F.rd ? .785 : 1); const v = on ? mul(lightColor(l), Math.min(c / Math.max(ar, .004), 2.2e4)) : [0, 0, 0]; g.b.own.uGlow.value.set(...v); }
+    if (g.s) { const back = F.k === 1 && !F.solid || F.k === 0 ? mul(Z, -((F.len || 0) + .16)) : F.k === 3 ? mul(Z, -.12) : [0, 0, 0]; g.s.at(new T.Matrix4().makeRotationY(l.sr || .4).setPosition(l.x + back[0], fl, l.z + back[2])); } for (const o of [g.a, g.b, g.s]) if (o) o.show(S.gear || S.view !== 'cam');
+  }
+  /* 攝影機本體：看得到別支機器和自己的腳架 */
+  for (const c of items('cam')) { if (c.off) continue; const cur = c.id === S.shot, id = 'cam.' + c.id; if (!cur && !camShown(c)) continue; const rg = RIGS[c.rig || 'mil'], fl = floorY(c.p[0], c.p[2], c.p[1] - .02), key = [c.cam, c.lens, c.mist, c.rig, rg.tri ? (c.p[1] - fl).toFixed(2) : 0].join(); live.add(id); let g = rigs.get(id); if (g && g.key !== key) { killRig(g); g = null; } if (!g) { g = { key, a: E.dynMesh(camGeo(c.cam || 'fx3', c.lens || 'gm', c.mist)) }; if (rg.tri && c.p[1] - fl > .3) g.s = E.dynMesh(tripodGeo(c.p[1] - fl - .05, rg.up, 0)); rigs.set(id, g); } const cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch), Z = [sy * cp, sp, -cy * cp], X = [-cy, 0, -sy], Y = cross(Z, X); g.a.at(mat4of(X, Y, Z, sub(c.p, mul(Z, .12)))); if (g.s) g.s.at(new T.Matrix4().makeRotationY(PI - c.yaw).setPosition(c.p[0] - Z[0] * .1, fl, c.p[2] - Z[2] * .1)); const hide = cur && S.view === 'cam'; for (const o of [g.a, g.s]) if (o) o.show(!hide && (S.gear || S.view !== 'cam')); }
+  for (const [id, g] of rigs) if (!live.has(id)) { killRig(g); rigs.delete(id); } E.dirty.view = true;
+}
+const camShown = c => { const me = curCam(); return S.view !== 'cam' ? true : me && c.pair === me.id; };
+const killRig = g => { for (const o of [g.a, g.b, g.s]) if (o) { o.kill(); o.a.geometry.dispose(); } };
+/* ---- 館內固定燈 ---- */
+const ambOf = () => ({ ...AMB0, ...(item('amb') || {}) });
+function syncAmb() { const a = ambOf(); G0.groups.forEach((g, i) => { const on = a.on[i] !== false && a.on[i] !== 0, k = on ? (a.dim[i] ?? 100) / 100 : 0, c = cct(a.ct[i] || g.ct); E.gain[i] = mul(c, k); for (const e of g.em) E.em[e] = mul(c, k * g.L); }); if (a.sky != null) { const i = G0.groups.findIndex(g => g.sky); if (i >= 0) { E.gain[i] = mul(cct(a.ct[i] || 6500), a.on[i] === false ? 0 : a.sky / 100); for (const e of G0.groups[i].em) E.em[e] = mul(E.gain[i], G0.groups[i].L); } } E.dirty.fold = true; giSend.k = ''; wake(); }
+/* ---- 相機 ---- */
+const curCam = () => S.shot ? item(S.shot) : null, sensor = c => { const C = CAMS[c.cam || 'fx3']; return [C.w, C.h]; }, lensOf = c => LENSES[CAMS[c.cam || 'fx3'].fixed || c.lens || 'gm'];
+const vfov = c => 2 * Math.atan(sensor(c)[1] / 2 / c.f), hfov = c => 2 * Math.atan(sensor(c)[0] / 2 / c.f);
+function camAt(c, t) { if (t == null || !c.to) return c; const d = c.dur || 4, k = smooth(clamp(t / d, 0, 1)), o = { ...c }; if (c.to.p) o.p = lerp3(c.p, c.to.p, k); for (const q of ['pitch', 'f', 'fd']) if (c.to[q] != null) o[q] = mix(c[q] ?? 3, c.to[q], k); if (c.to.yaw != null) { let dy = c.to.yaw - c.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); o.yaw = c.yaw + dy * k; } return o; }
+const midL = (c, iso) => 12.5 * (c.T || 2.8) ** 2 * (c.sh || 48) / iso * 2 ** (c.nd || 0); let isoNow = 800, expT = 0, expSettle = 30;
+function autoExp(v) {
+  const c = curCam(), cam = S.view === 'cam' && c; if (cam && !S.ex.auto) { isoNow = c.iso || 800; E.exp = .18 / midL(c, isoNow); return false; } const fr = cam ? [fw / VW, fh / VH] : [1, 1], avg = E.measure(v, fr, cam ? foy : 0), k = cam ? 2 ** S.ex.ev : 1.05, lo = cam ? midL(c, 25600) : 1e-3, want = Math.log2(clamp(.18 * k / Math.max(avg, 1e-4), 1e-7, .18 / lo)), cur = Math.log2(E.exp), d = want - cur; if (Math.abs(d) < .07) return false; E.exp = 2 ** (Math.abs(d) > 3 || expT < 2 ? want : cur + d * .6); expT++; if (cam) { isoNow = midL(c, 1) * E.exp / .18; } E.dirty.view = true; hud(); return true;
+}
