@@ -1,0 +1,95 @@
+/* ===== 10c. 平面圖：從上面看下去，拖著搬攝影機、燈和人 ===== */
+const PLV = [{ n: '球場', lo: -.2, hi: 12.3 }, { n: '二樓', lo: 3, hi: 5.3 }, { n: '一樓', lo: -.2, hi: 2.6 }, { n: 'B1', lo: -3.4, hi: -.3 }];
+const PL = { lv: 0, cx: 0, cz: 0, k: 8, open: true, W: 2, H: 2, hits: [], geo: {}, raf: 0, user: false, ref: false };
+/* 體育局公開的 1 樓平面圖（臺北館平面圖-1.pdf）描成線稿疊上來對照。s＝每公尺幾格，cx cy＝場內中心在圖上的位置。
+   比例用同一棟的疏散圖上 4 面羽球場（13.4×6.1 m）校正：場內牆到牆 44.1×34.5 m。 */
+const PLREF = { s: 12, cx: 626.7, cy: 439.8, img: null, tags: [[0, 28.2, '大廳・1 號出入口'], [16.2, -29.6, '後門・2 號出入口'], [0, -20.3, '廁所和房間'], [-13, -25.3, '走道']] };
+/* 這個點（腳踩的高度）算在哪一層 */
+const lvOf = p => p[1] < -.35 ? 3 : Math.abs(p[0]) < 22.3 && Math.abs(p[2]) < 16.25 ? 0 : p[1] < 2.9 ? (p[2] < -16.2 ? 2 : 0) : p[1] < 3.6 && (Math.abs(p[0]) > 22.3 || (Math.abs(p[0]) > 19.1 && p[2] < -18.9)) ? 1 : 0;
+const feet = it => it.k === 'actor' ? (w => [w.x, w.y, w.z])(actorBase(it)) : it.k === 'cam' ? [it.p[0], floorY(it.p[0], it.p[2], it.p[1]), it.p[2]] : [it.x, floorY(it.x, it.z, it.y), it.z];
+const css3 = (c, k = 1) => 'rgb(' + c.map(v => Math.round(255 * Math.pow(clamp(v * k, 0, 1), 1 / 2.2))).join() + ')';
+function planGeo(lv) {
+  if (PL.geo[lv]) return PL.geo[lv]; const L = PLV[lv], Q = RQ.q, N = RQ.N, floors = [], tall = [], low = [];
+  for (let i = 0; i < RQ.n; i++) {
+    const a = i * 12, o = [Q[a], Q[a + 1], Q[a + 2]], u = [Q[a + 3], Q[a + 4], Q[a + 5]], v = [Q[a + 6], Q[a + 7], Q[a + 8]], ny = N[i * 3 + 1], y0 = o[1] + Math.min(0, u[1]) + Math.min(0, v[1]), y1 = o[1] + Math.max(0, u[1]) + Math.max(0, v[1]);
+    if (ny > .7) { if (y1 >= L.lo && y1 <= L.hi) floors.push({ y: y1, pts: [[o[0], o[2]], [o[0] + u[0], o[2] + u[2]], [o[0] + u[0] + v[0], o[2] + u[2] + v[2]], [o[0] + v[0], o[2] + v[2]]], css: css3([Q[a + 9], Q[a + 10], Q[a + 11]], .8) }); }
+    else if (Math.abs(ny) < .3 && y1 > L.lo + .15 && y0 < L.hi - .15) { const e = Math.abs(u[1]) < Math.abs(v[1]) ? u : v; (y1 - Math.max(y0, L.lo) > 1.3 ? tall : low).push(o[0], o[2], o[0] + e[0], o[2] + e[2]); }
+  }
+  floors.sort((p, q) => p.y - q.y); const seats = SEATS.filter(s => s.y >= L.lo && s.y <= L.hi).map(s => ({ x: s.x, z: s.z, css: css3(G0.seats[s.g].col, 1.25) }));
+  return PL.geo[lv] = { floors, tall, low, seats };
+}
+const planSoon = () => { if (!PL.raf) PL.raf = requestAnimationFrame(planDraw); };
+function planFit(lv = PL.lv) { const c = $('plan'), W = c.clientWidth || 300, H = c.clientHeight || 240, B = [[0, 0, 47, 34], [0, 0, 54, 48], [1, -21.6, 52, 12], [-22.4, -25, 8.5, 6]][lv]; PL.lv = lv; PL.cx = B[0]; PL.cz = B[1]; PL.k = Math.min(W / B[2], H / B[3]); PL.user = false; planChrome(); planSoon(); }
+/* 選到東西時，平面圖切到它那一層，看不到就移過去 */
+function planFocus(id) { const it = id && item(id); if (!it || !E) return; const p = feet(it), lv = lvOf(p); if (lv !== PL.lv) { planFit(lv); } if (planMini()) { planSoon(); return; } if (!PL.user && PL.k < 12 && lv === 0) { const c = curCam(); PL.k = 15; PL.cx = c && lvOf(feet(c)) === 0 && Math.hypot(c.p[0] - p[0], c.p[2] - p[2]) < 14 ? (p[0] + c.p[0]) / 2 : p[0]; PL.cz = c && lvOf(feet(c)) === 0 && Math.hypot(c.p[0] - p[0], c.p[2] - p[2]) < 14 ? (p[2] + c.p[2]) / 2 : p[2]; } const x = (p[0] - PL.cx) * PL.k + PL.W / 2, y = (p[2] - PL.cz) * PL.k + PL.H / 2; if (x < 24 || y < 24 || x > PL.W - 24 || y > PL.H - 24) { PL.cx = p[0]; PL.cz = p[2]; } planSoon(); }
+function courtLines(x, X, Z, k) {
+  const wh = 'rgba(255,255,255,.9)', R = (a, b, c, d) => x.strokeRect(X(a), Z(b), (c - a) * k, (d - b) * k), A = (cx, cz, r, a0, a1) => { x.beginPath(); x.arc(X(cx), Z(cz), r * k, a0, a1); x.stroke(); }, Ln = (a, b, c, d) => { x.beginPath(); x.moveTo(X(a), Z(b)); x.lineTo(X(c), Z(d)); x.stroke(); };
+  x.strokeStyle = wh; x.lineWidth = Math.max(1, .06 * k); R(-14, -7.5, 14, 7.5); Ln(0, -7.5, 0, 7.5); A(0, 0, 1.8, 0, 7);
+  for (const s of [-1, 1]) { R(Math.min(s * 8.2, s * 14), -2.45, Math.max(s * 8.2, s * 14), 2.45); A(s * 8.2, 0, 1.8, s > 0 ? PI / 2 : -PI / 2, s > 0 ? PI * 1.5 : PI / 2); const xb = s * 12.425, t = Math.asin(6.6 / 6.75), xs = Math.sqrt(6.75 ** 2 - 6.6 ** 2); s > 0 ? A(xb, 0, 6.75, PI - t, PI + t) : A(xb, 0, 6.75, -t, t); for (const z of [-6.6, 6.6]) Ln(s * 14, z, xb - s * xs, z); x.strokeStyle = '#ee6a2c'; A(xb, 0, Math.max(.23, 2 / k), 0, 7); x.strokeStyle = wh; Ln(s * 12.8, -.9, s * 12.8, .9); }
+}
+function planDraw() {
+  PL.raf = 0; const c = $('plan'); if (!PL.open || !E || !RQ || !c.clientWidth) return; const dpr = Math.min(2.5, window.devicePixelRatio || 1), W = c.clientWidth, H = c.clientHeight; if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); } PL.W = W; PL.H = H;
+  const x = c.getContext('2d'), k = PL.k, X = v => (v - PL.cx) * k + W / 2, Z = v => (v - PL.cz) * k + H / 2, G = planGeo(PL.lv), hits = PL.hits = [], ink = '#f4f2ea', ice = '#a9d4f5'; x.setTransform(dpr, 0, 0, dpr, 0, 0); x.fillStyle = '#151617'; x.fillRect(0, 0, W, H); x.lineJoin = x.lineCap = 'round';
+  for (const f of G.floors) { x.fillStyle = f.css; x.beginPath(); f.pts.forEach((p, i) => i ? x.lineTo(X(p[0]), Z(p[1])) : x.moveTo(X(p[0]), Z(p[1]))); x.fill(); }
+  if (PL.lv === 0) courtLines(x, X, Z, k);
+  const sw = Math.max(1.5, .4 * k); for (const s of G.seats) { x.fillStyle = s.css; x.fillRect(X(s.x) - sw / 2, Z(s.z) - sw * .45, sw, sw * .9); }
+  for (const [S_, st, lw] of [[G.low, 'rgba(244,242,234,.2)', 1], [G.tall, 'rgba(244,242,234,.72)', Math.max(1.2, .1 * k)]]) { x.strokeStyle = st; x.lineWidth = lw; x.beginPath(); for (let i = 0; i < S_.length; i += 4) { x.moveTo(X(S_[i]), Z(S_[i + 1])); x.lineTo(X(S_[i + 2]), Z(S_[i + 3])); } x.stroke(); }
+  if (PL.ref && (PL.lv === 0 || PL.lv === 2)) { const R = PLREF; if (!R.img) { R.img = new Image(); R.img.onload = planSoon; R.img.src = 'data/plan1f.png'; } x.fillStyle = 'rgba(12,13,15,.66)'; x.fillRect(0, 0, W, H); if (R.img.complete && R.img.naturalWidth) x.drawImage(R.img, X(-R.cx / R.s), Z(-R.cy / R.s), R.img.naturalWidth / R.s * k, R.img.naturalHeight / R.s * k);
+    if (!planMini()) { x.font = '600 12.5px "PingFang TC","Noto Sans TC",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; for (const [tx, tz, t] of R.tags) { x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,.85)'; x.strokeText(t, X(tx), Z(tz)); x.fillStyle = '#ffd866'; x.fillText(t, X(tx), Z(tz)); } } }
+  x.font = '600 12px "PingFang TC","Noto Sans TC",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  if (PL.lv === 0 && k < 16) { x.fillStyle = 'rgba(244,242,234,.62)'; for (const [t, a, b] of [['紅色看台', 0, -24.5], ['黃色看台', 0, 24.6], ['捲門', 18.2, -11.6], ['控制室', -18.4, -11.6]]) x.fillText(t, X(a), Z(b)); }
+  const dot = (px, py, r, fill, ring) => { x.beginPath(); x.arc(px, py, r, 0, 7); if (fill) { x.fillStyle = fill; x.fill(); } if (ring) { x.strokeStyle = ring; x.lineWidth = 2.5; x.stroke(); } }, lab = (t, px, py, col = ink) => { if (planMini()) return; x.font = '600 12.5px "PingFang TC","Noto Sans TC",sans-serif'; x.textAlign = 'left'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,.85)'; x.strokeText(t, px, py); x.fillStyle = col; x.fillText(t, px, py); }, num = (t, px, py, col = '#111') => { x.font = '700 14px "Barlow Condensed",sans-serif'; x.textAlign = 'center'; x.fillStyle = col; x.fillText(t, px, py + .5); };
+  const here = it => lvOf(feet(it)) === PL.lv;
+  /* 攝影機：視角扇形 */
+  for (const q of items('cam')) { if (q.off || !here(q)) continue; const cur = q.id === S.shot, px = X(q.p[0]), py = Z(q.p[2]), a = Math.atan2(-Math.cos(q.yaw), Math.sin(q.yaw)), hf = hfov(q) / 2, R = clamp(q.dof ? q.fd || 6 : 8, 3, 18) * k;
+    x.beginPath(); x.moveTo(px, py); x.arc(px, py, R, a - hf, a + hf); x.closePath(); x.fillStyle = cur ? 'rgba(169,212,245,.2)' : 'rgba(169,212,245,.07)'; x.fill(); x.strokeStyle = cur ? 'rgba(169,212,245,.9)' : 'rgba(169,212,245,.4)'; x.lineWidth = cur ? 1.5 : 1; x.stroke();
+    x.save(); x.translate(px, py); x.rotate(a); x.fillStyle = cur ? ice : '#151617'; x.strokeStyle = ice; x.lineWidth = 2; x.beginPath(); x.rect(-11, -8, 15, 16); x.moveTo(4, -4); x.lineTo(11, -7); x.lineTo(11, 7); x.lineTo(4, 4); x.fill(); x.stroke(); x.restore(); num(q.no || '', px - 3.5 * Math.cos(a), py - 3.5 * Math.sin(a), cur ? '#151617' : ice); hits.push({ id: q.id, kind: 'cam', x: px, y: py, r: 15 });
+    if (cur && mayEdit('cam')) { let D = clamp(R, 46, 150); while (D > 44 && (px + Math.cos(a) * D < 14 || px + Math.cos(a) * D > W - 14 || py + Math.sin(a) * D < 14 || py + Math.sin(a) * D > H - 14)) D -= 8; const hx = px + Math.cos(a) * D, hy = py + Math.sin(a) * D; dot(hx, hy, 7, '#151617', ice); hits.push({ id: q.id, kind: 'camaim', x: hx, y: hy, r: 13, hd: 1 }); } }
+  /* 人物 */
+  for (const a of items('actor')) { if (a.off || !here(a)) continue; const w = actorBase(a), C = CASTINFO[a.who], on = S.sel === a.id, px = X(w.x), py = Z(w.z), ry = w.ry + (a.seat != null ? rad(a.hy || 0) : 0), dx = Math.sin(ry), dz = Math.cos(ry);
+    if (a.path && a.path.length) { x.strokeStyle = C.c; x.lineWidth = 1.5; x.setLineDash([5, 4]); x.beginPath(); x.moveTo(px, py); for (const p of a.path) x.lineTo(X(p[0]), Z(p[2])); x.stroke(); x.setLineDash([]); a.path.forEach((p, i) => { const qx = X(p[0]), qy = Z(p[2]); dot(qx, qy, 9, '#151617', C.c); num(String(i + 1), qx, qy, C.c); hits.push({ id: a.id + '~' + i, kind: 'path', x: qx, y: qy, r: 12, hd: 1 }); }); }
+    x.fillStyle = C.c; x.beginPath(); x.moveTo(px + dx * 17, py + dz * 17); x.lineTo(px - dz * 7 + dx * 6, py + dx * 7 + dz * 6); x.lineTo(px + dz * 7 + dx * 6, py - dx * 7 + dz * 6); x.fill(); dot(px, py, 10, C.c, on ? '#fff' : 'rgba(0,0,0,.9)'); if (on || k > 11) lab(actorName(a).replace(/（.*/, ''), px + 14, py - 12); hits.push({ id: a.id, kind: 'actor', x: px, y: py, r: 14 });
+    if (on) { const D = Math.max(34, .9 * k), hx = px + dx * D, hy = py + dz * D; dot(hx, hy, 6.5, '#151617', C.c); hits.push({ id: a.id + '~r', kind: 'face', x: hx, y: hy, r: 13, hd: 1 }); } }
+  /* 燈 */
+  let n = 0; for (const l of items('light')) { n++; if (!here(l)) continue; const F = FX[l.t], on = S.sel === l.id, px = X(l.x), py = Z(l.z), col = F.solid ? '#cfd3d6' : cssOf(l); x.globalAlpha = l.on === false || !mayEdit('light') ? .45 : 1;
+    if (F.solid) { const d = solidDir(l), hx = px + d[0] * Math.max(34, 1.1 * k), hy = py + d[2] * Math.max(34, 1.1 * k); x.strokeStyle = col; x.lineWidth = 4; x.beginPath(); x.moveTo(px - d[2] * .55 * k, py + d[0] * .55 * k); x.lineTo(px + d[2] * .55 * k, py - d[0] * .55 * k); x.stroke(); if (on) { x.lineWidth = 1.5; x.setLineDash([4, 4]); x.beginPath(); x.moveTo(px, py); x.lineTo(hx, hy); x.stroke(); x.setLineDash([]); dot(hx, hy, 6.5, '#151617', col); hits.push({ id: l.id + '~a', kind: 'aim', x: hx, y: hy, r: 13, hd: 1 }); } }
+    else if (F.k !== 2) { const t = aimPt(l), tx = X(t[0]), ty = Z(t[2]); x.strokeStyle = on ? '#f2c21a' : 'rgba(242,194,26,.45)'; x.lineWidth = on ? 2 : 1.2; x.setLineDash([5, 4]); x.beginPath(); x.moveTo(px, py); x.lineTo(tx, ty); x.stroke(); x.setLineDash([]); if (on && !l.lk) { x.fillStyle = '#151617'; x.strokeStyle = '#f2c21a'; x.lineWidth = 2.5; x.beginPath(); x.rect(tx - 6, ty - 6, 12, 12); x.fill(); x.stroke(); } if (on && !l.lk) hits.push({ id: l.id + '~a', kind: 'aim', x: tx, y: ty, r: 13, hd: 1 }); }
+    dot(px, py, 11, col, on ? '#fff' : 'rgba(0,0,0,.9)'); num(l.t === 'boom' ? '麥' : String(n), px, py); x.globalAlpha = 1; hits.push({ id: l.id, kind: 'light', x: px, y: py, r: 15 }); }
+  /* 一起編輯的人在看哪裡 */
+  for (const p of Store.peers) { const v = p.presence && p.presence.v; if (p.sameTab || p.kind !== 'viewer' || !v || !Array.isArray(v.p) || !v.p.every(isFinite)) continue; const r = ROLES[p.presence.role], px = X(v.p[0]), py = Z(v.p[2]), nm = Store.names[p.by || p.presence.me] || (typeof p.presence.nick === 'string' && p.presence.nick.slice(0, 12)) || ''; dot(px, py, 8, r ? r.c : '#9b9c9f', 'rgba(0,0,0,.85)'); if (r) num(r.n[0], px, py); if (nm) lab(nm, px + 11, py - 10); }
+}
+function planHit(p) { let b = null, bd = 1e9; for (const t of PL.hits) { const d = Math.hypot(t.x - p[0], t.y - p[1]); if (d > t.r + (COARSE ? 9 : 3)) continue; const s = d - (t.kind === 'camaim' ? -7 : t.hd ? 8 : 0) - (t.id.split('~')[0] === S.sel ? 4 : 0); if (s < bd) { bd = s; b = t; } } return b; }
+function planDrag(hit, [x, z]) {
+  const [id, sb] = hit.id.split('~'), it = item(id); if (!it) return; const L = PLV[PL.lv], fy = (px, pz, d) => { const r = rayScene([px, L.hi - .03, pz], [0, -1, 0], L.hi - L.lo + .4, (y, i) => RQ.N[i * 3 + 1] > .6); return r ? r.p[1] : d; }, put = v => Store.drag(S.scene, id, { ...v, id: undefined }), sit = (POSES[it.pose] || {}).sit;
+  x = clamp(x, G0.lim[0], G0.lim[2]); z = clamp(z, G0.lim[1], G0.lim[3]);
+  if (hit.kind === 'actor') { put(seatSnap(it, [x, fy(x, z, it.y || 0), z])); syncActors(); syncLights(false); }
+  else if (hit.kind === 'face') { const w = actorBase(it), a = Math.atan2(x - w.x, z - w.z), d = a - w.ry; put(it.seat != null && sit ? { ...it, hy: clamp(deg(Math.atan2(Math.sin(d), Math.cos(d))) + (it.hy || 0), -80, 80) } : { ...it, ry: a }); syncActors(); syncLights(false); }
+  else if (hit.kind === 'path') { const P = clone(it.path); P[+sb] = [x, fy(x, z, P[+sb][1]), z]; put({ ...it, path: P }); }
+  else if (hit.kind === 'light') { const h0 = it.y - floorY(it.x, it.z, it.y); put({ ...it, x, z, y: fy(x, z, it.y - h0) + h0 }); syncLights(false); }
+  else if (hit.kind === 'aim') { if (FX[it.t].solid) put({ ...it, ry: Math.atan2(x - it.x, z - it.z) }); else { let lk = null; for (const a of items('actor')) { if (a.off) continue; const f = faceOf(a.id); if (f && Math.hypot(f[0] - x, f[2] - z) < Math.max(.45, 15 / PL.k)) lk = a.id; } put(lk ? { ...it, lk } : { ...it, lk: null, tx: x, ty: fy(x, z, 0) + 1.3, tz: z }); } syncLights(false); }
+  else if (hit.kind === 'cam') { const fl = floorY(it.p[0], it.p[2], it.p[1]); put(limCam({ ...it, p: [x, fy(x, z, fl) + it.p[1] - fl, z] })); if (id === S.shot) applyCam(); camRigSoon(); }
+  else if (hit.kind === 'camaim') { put({ ...it, yaw: Math.atan2(x - it.p[0], it.p[2] - z) }); if (id === S.shot) applyCam(); camRigSoon(); }
+  tags(); wake();
+}
+function planBind() {
+  const c = $('plan'), P = new Map(); let g = null; const at = e => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, world = p => [PL.cx + (p[0] - PL.W / 2) / PL.k, PL.cz + (p[1] - PL.H / 2) / PL.k], pin = () => { const [a, b] = [...P.values()]; return { m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d: Math.hypot(a[0] - b[0], a[1] - b[1]) }; };
+  const zoom = (m, f) => { const w = world(m); PL.k = clamp(PL.k * f, 3.5, 110); PL.cx = clamp(w[0] - (m[0] - PL.W / 2) / PL.k, -30, 30); PL.cz = clamp(w[1] - (m[1] - PL.H / 2) / PL.k, -32, 32); PL.user = true; planSoon(); };
+  PL.zoom = f => zoom([PL.W / 2, PL.H / 2], f);
+  c.addEventListener('pointerdown', e => { if (e.button > 0) return; e.preventDefault(); c.setPointerCapture(e.pointerId); const p = at(e); P.set(e.pointerId, p); touch(); if (S.follow) unfollow(); if (P.size === 1) { const hit = planHit(p), rk = hit && (hit.kind === 'camaim' ? 'cam' : hit.kind === 'aim' ? 'light' : hit.kind === 'cam' || hit.kind === 'light' ? hit.kind : 'actor'); g = { hit, rk, ro: !!hit && !mayEdit(rk), s: p, mv: 0, off: hit ? [hit.x - p[0], hit.y - p[1]] : [0, 0] }; c.style.cursor = hit ? 'grabbing' : 'move'; planMenuOff(); if (!hit && !planMini()) { const g1 = g; g.lp = setTimeout(() => { if (g === g1 && g1.mv < 6 && P.size === 1) { g1.done = true; planMenu(p, world(p)); } }, 480); } } else if (g) { clearTimeout(g.lp); if (g.hit && g.mv >= 6) commit(g.hit.id.split('~')[0]); g.hit = null; g.mv = 99; g.pin = pin(); } });
+  c.addEventListener('pointermove', e => {
+    if (!P.has(e.pointerId)) { if (e.pointerType === 'mouse') c.style.cursor = planHit(at(e)) ? 'grab' : 'default'; return; } if (!g) return; const old = P.get(e.pointerId), p = at(e); P.set(e.pointerId, p); touch();
+    if (P.size >= 2) { const q = pin(), o = g.pin || q; PL.cx -= (q.m[0] - o.m[0]) / PL.k; PL.cz -= (q.m[1] - o.m[1]) / PL.k; zoom(q.m, q.d / Math.max(12, o.d)); g.pin = q; return; }
+    g.mv = Math.max(g.mv, Math.hypot(p[0] - g.s[0], p[1] - g.s[1])); if (g.mv < 6) return; if (g.ro) lockSay(g.rk); if (!g.hit || g.ro) { PL.cx = clamp(PL.cx - (p[0] - old[0]) / PL.k, -30, 30); PL.cz = clamp(PL.cz - (p[1] - old[1]) / PL.k, -32, 32); PL.user = true; planSoon(); return; } planDrag(g.hit, world([p[0] + g.off[0], p[1] + g.off[1]]));
+  });
+  const up = e => { if (!P.has(e.pointerId)) return; P.delete(e.pointerId); if (P.size) { if (g) g.pin = null; return; } const w = g; g = null; c.style.cursor = 'default'; if (!w) return; clearTimeout(w.lp); if (w.done) { UI.pmHold = false; UI.pmUp = performance.now(); return; } if (w.mv < 6) { const t = w.hit; if (!t) select(null); else if (t.kind === 'cam') { if (t.id !== S.shot) goShot(t.id); setTab('cam'); } else if (t.kind === 'actor' || t.kind === 'light') select(t.id); return; } if (w.hit && !w.ro) { const id = w.hit.id.split('~')[0]; commit(id); if (w.hit.kind !== 'cam' && w.hit.kind !== 'camaim') { syncLights(); if (S.sel !== id) select(id); } } };
+  c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('contextmenu', e => e.preventDefault()); c.addEventListener('wheel', e => { e.preventDefault(); zoom(at(e), Math.exp(-clamp(e.deltaY * (e.deltaMode === 1 ? 16 : 1), -120, 120) * .0022)); }, { passive: false });
+  new ResizeObserver(planSized).observe(c);
+}
+/* 樓層鈕、復原、放大縮小、收起 */
+function planChrome() {
+  $('planbox').classList.toggle('shut', !PL.open); const ph = phone(), lvB = PLV.map((l, i) => h('button', { type: 'button', 'aria-pressed': String(i === PL.lv), on: { click: () => { PL.menu = false; planFit(i); } } }, l.n)), refB = h('button', { type: 'button', 'aria-pressed': String(PL.ref), title: '疊上體育局公開的 1 樓平面圖', on: { click: () => { PL.ref = !PL.ref; PL.menu = false; if (PL.ref && PL.lv !== 0 && PL.lv !== 2) planFit(0); else { planChrome(); planSoon(); } if (PL.ref) say('白線是體育局的 1 樓平面圖，兩指捏小可以看到大廳和後門', 5000); } } }, '官方圖');
+  /* 手機上樓層收成一顆，點了才展開 */
+  $('lv').classList.toggle('col', ph && !!PL.menu); $('lv').replaceChildren(...(ph ? [h('button', { type: 'button', 'aria-expanded': String(!!PL.menu), 'aria-label': '樓層：' + PLV[PL.lv].n, on: { click: () => { PL.menu = !PL.menu; planChrome(); } } }, PLV[PL.lv].n + (PL.ref ? '＋官方圖' : '') + (PL.menu ? '　▴' : '　▾')), ...(PL.menu ? [...lvB, refB] : [])] : [...lvB, refB]));
+  const b = (k, lab, f, off) => h('button', { type: 'button', 'aria-label': lab, title: lab, disabled: off || false, on: { click: f } }, ic(k, 20));
+  $('planbar').replaceChildren(...(PL.open ? [b('undo', '復原', () => Store.undo(-1), !Store.hi), b('redo', '重做', () => Store.undo(1), Store.hi >= Store.hist.length), h('span', { cls: 'pz', css: 'display:contents' }, b('minus', '縮小', () => PL.zoom(.7)), b('plus', '放大', () => PL.zoom(1.43)))] : []), h('button', { type: 'button', cls: 'pf', on: { click: () => { PL.open = !PL.open; planChrome(); planSoon(); } } }, PL.open ? '收起' : '打開平面圖'), UI.f === 'P' && h('button', { type: 'button', title: '換成搖桿：左邊走動、右邊轉頭', on: { click: () => setMode('deck') } }, '搖桿'));
+}

@@ -1,0 +1,5 @@
+bin/
+*.bin
+__pycache__/
+*.log
+.DS_Store
