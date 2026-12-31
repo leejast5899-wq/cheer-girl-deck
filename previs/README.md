@@ -5,21 +5,25 @@
 
 ## 怎麼開
 
-`app/` 是可以直接跑的成品，需要用網頁伺服器開（不能直接點 index.html）：
+直接開這個網址（GitHub Pages，手機電腦都可以）：
+
+**https://leejast5899-wq.github.io/cheer-girl-deck/previs/**
+
+成品放在 repo 的 `docs/previs/`，跟製作簡報共用同一個 Pages 站。要在自己電腦上跑：
 
 ```sh
-cd app
+cd docs/previs
 python3 -m http.server 8000
 # 瀏覽器開 http://localhost:8000
 ```
 
-three.js 從 cdnjs 載入，所以要有網路。多人一起改的功能要在 Claude 的 artifact 裡才有；單獨開是單人使用。
+three.js 從 cdnjs 載入，所以要有網路。這個網址是單人版：多人一起改、存到雲端的功能要在 Claude 的 artifact 裡才有，這裡改的東西只留在你自己的瀏覽器。
 
 ## 資料夾
 
 | 路徑 | 內容 |
 |---|---|
-| `app/` | 成品：`index.html`、`js/`、`data/`（場館幾何、光影貼圖、人物） |
+| `../docs/previs/` | 成品：`index.html`、`js/`、`data/`（場館幾何、光影貼圖、人物） |
 | `src/` | 網頁原始碼，檔名前的數字是載入順序 |
 | `set/` | 場館建模和算光：`set.mjs` 是整個場館的幾何，`out.mjs` 負責烘焙和輸出 |
 | `tests/` | 用 Playwright 跑的觸控和畫面檢查、影片對照工具 |
@@ -39,12 +43,12 @@ three.js 從 cdnjs 載入，所以要有網路。多人一起改的功能要在 
 ```sh
 cd set
 NR=200 IT=4 DEN=0.6 node out.mjs bake   # 約 10 分鐘
-cd .. && sh wr.sh 0.6                    # 輸出並打包到 app/data
+cd .. && sh wr.sh 0.6                    # 輸出並打包（腳本寫的是 app/data，成品現在放在 docs/previs）
 ```
 
-之後把 `src/99-boot.js` 裡的 `tot` 改成 `app/data/venue-bin.json` 的位元組數，再跑 `sh mk.sh`。
+之後把 `src/99-boot.js` 裡的 `tot` 改成 `venue-bin.json` 的位元組數，再跑 `sh mk.sh`。
 `mk.sh`、`wr.sh` 和測試腳本裡的路徑是當初工作環境的絕對路徑（`/home/claude/gym`），換地方要自己改。
-人物模型的產生腳本沒有放進來，只有輸出檔 `app/data/cast-bin.json`。
+人物模型的產生腳本沒有放進來，只有輸出檔 `docs/previs/data/cast-bin.json`。
 
 ## 座標
 
@@ -53,7 +57,7 @@ cd .. && sh wr.sh 0.6                    # 輸出並打包到 app/data
 ## 資料來源和準確度
 
 - 場館尺寸用勘景影片裡的籃球場標線反推，再跟臺北市政府體育局公開的 1 樓平面圖核對：場內牆到牆 44.1 × 34.5 公尺。
-- `app/data/plan1f.png` 是把體育局公開的「臺北館平面圖-1.pdf」描成線稿，給平面圖的「官方圖」疊圖用。
+- `docs/previs/data/plan1f.png` 是把體育局公開的「臺北館平面圖-1.pdf」描成線稿，給平面圖的「官方圖」疊圖用。
 - 座椅逐張數過，共 852 張。
 - 一樓走道北側三間房、二樓環廊橫樑高度、紅色看台上方女廁標示的位置是估的，還沒現場量。
 - 顏色是對著手機影片調的，只能接近。
@@ -64,4 +68,4 @@ cd .. && sh wr.sh 0.6                    # 輸出並打包到 app/data
 ## 授權
 
 這個資料夾放在 cheer-girl-deck 底下，程式碼跟著 repo 根目錄的授權。
-`app/data/plan1f.png`（以及 `src/plan1f.png`）是照政府公開文件描的線稿，不屬於本 repo 的授權範圍，使用前請自行確認。
+`docs/previs/data/plan1f.png`（以及 `src/plan1f.png`）是照政府公開文件描的線稿，不屬於本 repo 的授權範圍，使用前請自行確認。
